@@ -5,7 +5,7 @@ import type { MascotSkin } from '../components/mascot/mascotSkin'
 
 /**
  * Header chung cho mọi request /api/assistant/*. Danh tính người hỏi: BE lấy từ token
- * (apiFetch gắn Authorization), không còn gửi X-Employee-Id.
+ * (apiFetch gắn Authorization + X-Employee-Id trong giai đoạn chuyển tiếp).
  */
 function assistantHeaders(headers: Record<string, string>): Record<string, string> {
   return headers

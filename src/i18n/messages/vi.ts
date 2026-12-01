@@ -217,6 +217,7 @@ export const vi: Messages = {
         passwordMismatch: 'Mật khẩu xác nhận không khớp.',
         registerFailed: 'Không thể tạo tài khoản.',
         tooManyAttempts: 'Sai quá nhiều lần, thử lại sau 5 phút',
+        retryIn: (time) => `Thử lại sau ${time}`,
         registerLocked: 'Đăng ký tạm khóa, liên hệ IT',
         forbidden: 'Bạn không có quyền thực hiện thao tác này',
         loadingSession: 'Đang tải tài khoản…',

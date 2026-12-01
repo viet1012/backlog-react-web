@@ -38,6 +38,13 @@ type AuthMode = 'login' | 'register'
 
 const HOME_ROUTE = '/user-home'
 
+// BE đang khóa POST /auth/register (403 "Đăng ký tạm khóa, liên hệ IT") → ẩn link tạo tài khoản.
+// Mở lại đăng ký: đổi thành true (form + xử lý 403 vẫn giữ nguyên).
+const REGISTER_ENABLED = false
+
+// BE khóa đăng nhập 5 phút sau nhiều lần sai (429)
+const LOGIN_LOCK_SECONDS = 5 * 60
+
 // Chỉ nhận đường dẫn nội bộ ("/backlog?q=…"): chặn "//site-khac" hay URL đầy đủ
 // (tránh bị lợi dụng chuyển hướng ra ngoài) và chính trang /login.
 // Nguồn: ?returnUrl= (ProtectedRoute / 401), hoặc state.from (link cũ)
@@ -70,7 +77,24 @@ export function LoginPage() {
   const [error, setError] = useState('')
   // Bumped on every failed sign-in (replays the form's shake)
   const [failCount, setFailCount] = useState(0)
+  // 429: khóa nút đăng nhập tới thời điểm này (ms), đếm ngược mỗi giây
+  const [lockedUntil, setLockedUntil] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
+  const lockedSeconds = Math.max(0, Math.ceil((lockedUntil - now) / 1000))
   const isDaytime = useIsDaytime()
+
+  useEffect(() => {
+    if (!lockedUntil) return
+    const timer = window.setInterval(() => {
+      const current = Date.now()
+      setNow(current)
+      if (current >= lockedUntil) {
+        setLockedUntil(0)
+        setError('')
+      }
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [lockedUntil])
 
   // Bật fade màu cho toàn trang trong lúc chuyển ngày/đêm (khớp với fade background)
   const [prevIsDaytime, setPrevIsDaytime] = useState(isDaytime)
@@ -104,6 +128,7 @@ export function LoginPage() {
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (lockedSeconds > 0) return
     setError('')
     setLoading(true)
 
@@ -130,10 +155,20 @@ export function LoginPage() {
       startClockIn(username)
       window.setTimeout(() => navigate(target, { replace: true }), CLOCK_IN_COVER_MS)
     } catch (requestError) {
+      const status = requestError instanceof AuthApiError ? requestError.status : undefined
+
+      if (status === 429 && requestError instanceof AuthApiError) {
+        // Hiện đúng message BE; khóa nút theo Retry-After, BE không gửi thì theo khóa 5 phút của BE
+        const failedAt = Date.now()
+        setNow(failedAt)
+        setLockedUntil(failedAt + (requestError.retryAfter ?? LOGIN_LOCK_SECONDS) * 1000)
+      }
+
       setError(
-        requestError instanceof AuthApiError && requestError.status === 429
-          ? t.auth.tooManyAttempts
-          : requestError instanceof AuthApiError && requestError.status === 401
+        status === 429
+          ? (requestError as Error).message || t.auth.tooManyAttempts
+          // 400 "Invalid Employee ID or password." (BE trả tiếng Anh) → chữ theo ngôn ngữ đang chọn
+          : status === 400 || status === 401
           ? t.auth.invalidCredentials
           : requestError instanceof Error
             ? requestError.message
@@ -261,17 +296,18 @@ export function LoginPage() {
                 loading={loading}
                 error={error}
                 failCount={failCount}
+                lockedSeconds={lockedSeconds}
                 onEmployeeIdChange={(value) => {
                   setEmployeeId(value)
-                  setError('')
+                  if (!lockedSeconds) setError('')
                 }}
                 onPasswordChange={(value) => {
                   setPassword(value)
-                  setError('')
+                  if (!lockedSeconds) setError('')
                 }}
                 onRememberChange={setRemember}
                 onTogglePassword={() => setShowPassword((value) => !value)}
-                onCreateAccount={() => changeMode('register')}
+                onCreateAccount={REGISTER_ENABLED ? () => changeMode('register') : undefined}
                 onSubmit={handleLogin}
               />
             ) : (

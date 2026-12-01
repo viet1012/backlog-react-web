@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { notify } from '../common/notify'
 import { usePdf2cadJob } from '../../hooks/usePdf2cadJob'
+import { ACTION, PERM } from '../../routes/appPages'
+import { usePerm } from '../auth/useAuth'
 import { pdf2cadApi } from '../../services/pdf2cadService'
 import type { DxfPreview, Pdf2cadLearnResult, Pdf2cadOptions, Pdf2cadReport } from '../../types/pdf2cad'
 import { loadPreference, savePreference } from '../../utils/uiPreferences'
@@ -43,6 +45,10 @@ type Notice = { text: () => string; tone: ProgressTone } | null
 
 export function ConvertTab({ onLearned }: { onLearned: (result: Pdf2cadLearnResult, output: string) => void }) {
   const { tx, language } = usePdf2cadText()
+  // BE: tạo job / dạy bot = C, dừng job = D, tải DXF / zip = X
+  const canCreate = usePerm(PERM.PDF2CAD, ACTION.CREATE)
+  const canDelete = usePerm(PERM.PDF2CAD, ACTION.DELETE)
+  const canExport = usePerm(PERM.PDF2CAD, ACTION.EXPORT)
   const runner = usePdf2cadJob()
   const { job } = runner
 
@@ -295,14 +301,15 @@ export function ConvertTab({ onLearned }: { onLearned: (result: Pdf2cadLearnResu
         />
         <OptionsCard options={options} onChange={changeOptions} disabled={runner.active} />
         <RunCard
-          canRun={!runner.active}
+          canRun={canCreate && !runner.active}
           indeterminate={job?.status === 'queued' && !runner.stopped}
           percent={runner.percent}
           message={message}
           tone={tone}
           stage={stage}
-          canStop={runner.active && !runner.upload}
-          canZip={okCount > 0}
+          canStop={canDelete && runner.active && !runner.upload}
+          canZip={canExport && okCount > 0}
+          noPermission={{ run: !canCreate, stop: !canDelete, zip: !canExport }}
           onRun={run}
           onStop={runner.cancel}
           onZip={downloadZip}
@@ -342,8 +349,8 @@ export function ConvertTab({ onLearned }: { onLearned: (result: Pdf2cadLearnResu
           selectedKey={selectedKey}
           learnStates={learnStates}
           onSelect={select}
-          onDownload={download}
-          onLearn={learn}
+          onDownload={canExport ? download : undefined}
+          onLearn={canCreate ? learn : undefined}
         />
       </Box>
     </Box>

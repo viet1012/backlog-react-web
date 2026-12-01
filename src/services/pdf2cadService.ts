@@ -1,7 +1,7 @@
 import { PDF2CAD_API_BASE_URL } from '../config/api'
 import type { Pdf2cadJob, Pdf2cadOptions } from '../types/pdf2cad'
 import { downloadBlob } from '../utils/xlsxWriter'
-import { getCurrentEmployeeId, getToken } from './authService'
+import { apiFetch, authHeader, errorMessageOf, isBackendApiUrl, reportAuthFailure, type ApiFetchInit } from './apiClient'
 import { Pdf2cadError, type Pdf2cadApi } from './pdf2cadApi'
 import { pdf2cadMockApi } from './pdf2cadMock'
 
@@ -14,9 +14,9 @@ export type { Pdf2cadApi } from './pdf2cadApi'
 //   POST /jobs · GET|DELETE /jobs/{id} · /files/{name} · /zip
 //   /preview/{name} · /pdf/{idx}/{page}.png · POST /learn/{name}
 //   GET /templates · POST /bot · GET /health
-// Mọi request gửi "Authorization: Bearer <token đăng nhập>" (BE xác thực token + kiểm tra role;
-// 401 = phải đăng nhập lại). Vì cần header nên file tải về và ảnh trang gốc đều lấy bằng
-// fetch → blob, không dùng link trực tiếp.
+// Mọi request qua apiFetch (Authorization: Bearer <token>; 401 → về /login, 403 → toast message BE).
+// Quyền PDF2CAD: xem = V, tạo job / bot / dạy bot = C, dừng job = D, tải DXF / zip = X.
+// Vì cần header nên file tải về và ảnh trang gốc đều lấy bằng fetch → blob, không dùng link trực tiếp.
 // VITE_PDF2CAD_API_BASE=mock → dữ liệu mẫu (pdf2cadMock).
 // =========================================================
 
@@ -28,29 +28,20 @@ function url(path: string) {
   return `${BASE}${path}`
 }
 
-// Token: dùng khi BE bật pdf2cad.auth-required. X-Employee-Id: lúc BE tạm tắt xác thực,
-// chỉ để BE ghi nhật ký + biết job của ai (không phải bằng chứng danh tính).
-function authHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {}
-  const token = getToken()
-  const employeeId = getCurrentEmployeeId()
-  if (token) headers.Authorization = `Bearer ${token}`
-  if (employeeId) headers['X-Employee-Id'] = employeeId
-  return headers
-}
+// Bearer + X-Employee-Id (chuyển tiếp). Gắn tường minh vì VITE_PDF2CAD_API_BASE có thể trỏ
+// thẳng server pdf2cad (ngoài /api/** – apiFetch không tự gắn).
+const authHeaders = authHeader
 
-/** lỗi pdf2cad: {"detail"}; lỗi Spring khác: {"message"} */
+/** 401/403 (auth): { status, message }; lỗi pdf2cad khác (404, 413, 502, 504…): { detail } */
 function errorDetail(body: unknown, status: number) {
-  const b = body as { detail?: unknown; message?: unknown } | null
-  if (typeof b?.detail === 'string') return b.detail
-  if (typeof b?.message === 'string') return b.message
-  return `HTTP ${status}`
+  return errorMessageOf(body) ?? `HTTP ${status}`
 }
 
-async function send(path: string, init: RequestInit = {}): Promise<Response> {
+// 401 → apiFetch xóa token, ProtectedRoute đưa về /login; 403 → toast message BE
+async function send(path: string, init: ApiFetchInit = {}): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(url(path), {
+    response = await apiFetch(url(path), {
       cache: 'no-store',
       ...init,
       headers: { ...authHeaders(), ...(init.headers as Record<string, string> | undefined) },
@@ -66,7 +57,7 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   return response
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: ApiFetchInit): Promise<T> {
   const response = await send(path, init)
   return (await response.json().catch(() => null)) as T
 }
@@ -88,7 +79,8 @@ async function download(path: string, fallbackName: string) {
 const jobPath = (id: string) => `/jobs/${encodeURIComponent(id)}`
 
 const httpApi: Pdf2cadApi = {
-  health: () => request('/health'),
+  // trang tự hiện Alert khi 401/403 → không toast
+  health: () => request('/health', { silentForbidden: true }),
 
   createJob(files: File[], options: Pdf2cadOptions, onUpload) {
     const form = new FormData()
@@ -119,8 +111,12 @@ const httpApi: Pdf2cadApi = {
         } catch {
           // giữ null
         }
-        if (xhr.status === 201 && data?.id) resolve(data.id)
-        else reject(new Pdf2cadError(xhr.status === 413 ? 'Tổng dung lượng vượt 200 MB' : errorDetail(data, xhr.status), xhr.status))
+        if (xhr.status === 201 && data?.id) {
+          resolve(data.id)
+          return
+        }
+        if (isBackendApiUrl(url('/jobs'))) reportAuthFailure(xhr.status, data)
+        reject(new Pdf2cadError(xhr.status === 413 ? 'Tổng dung lượng vượt 200 MB' : errorDetail(data, xhr.status), xhr.status))
       }
       xhr.onerror = () => reject(new Pdf2cadError('Mất kết nối tới server'))
       xhr.send(form)

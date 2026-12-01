@@ -248,7 +248,7 @@ export interface FacConfirmProcessTimeChange {
 // =========================================================
 
 export interface FacConfirmProcessTimeRequest {
-    // Người sửa: BE lấy từ token (Authorization), không gửi employeeId trong body
+    // Người sửa: BE ưu tiên token; employeeId được service gắn thêm khi gửi (chuyển tiếp)
 
     // Công đoạn đang chọn khi sửa.
     // Backend kiểm tra quyền sửa field theo công đoạn này.

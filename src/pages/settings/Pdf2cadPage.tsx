@@ -5,6 +5,8 @@ import { Alert, Box, Button, Chip, Stack, Tab, Tabs, Tooltip, Typography } from 
 import type { PaletteMode } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { usePerm } from '../../components/auth/useAuth'
+import { ACTION, PERM } from '../../routes/appPages'
 import { logout } from '../../services/authService'
 import { PageHeader } from '../../components/common/PageHeader'
 import { PageShell } from '../../components/common/PageShell'
@@ -44,11 +46,11 @@ export function Pdf2cadPage({ mode, onToggleMode }: Pdf2cadPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const section: Pdf2cadSection = searchParams.get('tab') === 'redraw' ? 'redraw' : 'convert'
 
-  const bot = usePdf2cadBot(language)
+  const bot = usePdf2cadBot(language, usePerm(PERM.PDF2CAD, ACTION.CREATE))
   const navigate = useNavigate()
   const [health, setHealth] = useState<Pdf2cadHealth | null | false>(null)
-  // 401: chưa có / hết hạn token đăng nhập → phải đăng nhập lại; 403: không có quyền
-  const [authError, setAuthError] = useState<401 | 403 | null>(null)
+  // 401: chưa có / hết hạn token đăng nhập → phải đăng nhập lại; 403: không có quyền (message BE)
+  const [authError, setAuthError] = useState<{ status: 401 | 403; message: string } | null>(null)
 
   // tab Vẽ lại: mount lần đầu khi mở, sau đó giữ nguyên (ẩn) để không mất hội thoại
   const [redrawMounted, setRedrawMounted] = useState(section === 'redraw')
@@ -66,7 +68,9 @@ export function Pdf2cadPage({ mode, onToggleMode }: Pdf2cadPageProps) {
       .catch((e: unknown) => {
         if (!alive) return
         setHealth(false)
-        if (e instanceof Pdf2cadError && (e.status === 401 || e.status === 403)) setAuthError(e.status)
+        if (e instanceof Pdf2cadError && (e.status === 401 || e.status === 403)) {
+          setAuthError({ status: e.status, message: e.message })
+        }
       })
     return () => {
       alive = false
@@ -141,9 +145,9 @@ export function Pdf2cadPage({ mode, onToggleMode }: Pdf2cadPageProps) {
 
       {authError && (
         <Alert
-          severity={authError === 401 ? 'warning' : 'error'}
+          severity={authError.status === 401 ? 'warning' : 'error'}
           sx={{ flexShrink: 0 }}
-          action={authError === 401 && (
+          action={authError.status === 401 && (
             <Button
               color="inherit"
               size="small"
@@ -156,7 +160,7 @@ export function Pdf2cadPage({ mode, onToggleMode }: Pdf2cadPageProps) {
             </Button>
           )}
         >
-          {authError === 401 ? tx.sessionExpired : tx.forbidden}
+          {authError.status === 401 ? tx.sessionExpired : authError.message || tx.forbidden}
         </Alert>
       )}
 

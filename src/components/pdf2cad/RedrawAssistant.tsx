@@ -17,7 +17,9 @@ import { alpha, useTheme } from '@mui/material/styles'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Pdf2cadBot, Pdf2cadChatMessage } from '../../hooks/usePdf2cadBot'
+import { ACTION, PERM } from '../../routes/appPages'
 import { pdf2cadApi } from '../../services/pdf2cadService'
+import { usePerm } from '../auth/useAuth'
 import { uiTokens } from '../../theme/uiTokens'
 import {
   MascotSvg,
@@ -154,6 +156,9 @@ export function RedrawAssistant({ bot, llmModel }: { bot: Pdf2cadBot; llmModel: 
   const theme = useTheme()
   const name = useMascotName()
   const [input, setInput] = useState('')
+  // POST /bot = PDF2CAD/C; tải DXF = PDF2CAD/X
+  const canChat = usePerm(PERM.PDF2CAD, ACTION.CREATE)
+  const canExport = usePerm(PERM.PDF2CAD, ACTION.EXPORT)
   const logRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -198,17 +203,19 @@ export function RedrawAssistant({ bot, llmModel }: { bot: Pdf2cadBot; llmModel: 
         <BotText text={language === 'en' ? m.en : m.vi} />
         {m.output && m.job && (
           <Stack direction="row" sx={{ gap: 0.75, mt: 0.75, flexWrap: 'wrap' }}>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<DownloadRoundedIcon />}
-              onClick={() => download(m.job!, m.output!)}
-              sx={{ textTransform: 'none', fontSize: 12, py: 0.25, maxWidth: '100%' }}
-            >
-              <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {tx.download(m.output)}
-              </Box>
-            </Button>
+            {canExport && (
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={<DownloadRoundedIcon />}
+                onClick={() => download(m.job!, m.output!)}
+                sx={{ textTransform: 'none', fontSize: 12, py: 0.25, maxWidth: '100%' }}
+              >
+                <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {tx.download(m.output)}
+                </Box>
+              </Button>
+            )}
             <Button
               size="small"
               startIcon={<VisibilityOutlinedIcon />}
@@ -280,7 +287,7 @@ export function RedrawAssistant({ bot, llmModel }: { bot: Pdf2cadBot; llmModel: 
             <IconButton
               size="small"
               onClick={bot.restart}
-              disabled={!bot.template}
+              disabled={!bot.template || !canChat}
               aria-label={tx.newChat}
               sx={{ color: '#fff', '&.Mui-disabled': { color: 'rgba(255,255,255,0.4)' } }}
             >
@@ -328,6 +335,12 @@ export function RedrawAssistant({ bot, llmModel }: { bot: Pdf2cadBot; llmModel: 
         sx={{ flex: 1, minHeight: 180, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 1, px: 1.25, py: 1 }}
       >
         <MascotHero mood={bot.mood} waving={bot.mood === 'greeting'} line={tx.heroLine} />
+
+        {!canChat && (
+          <Typography sx={{ fontSize: 12.5, color: 'warning.main', px: 0.5 }}>
+            {tx.noChatPerm}
+          </Typography>
+        )}
 
         {bot.templates && !bot.templates.length && (
           <Typography sx={{ fontSize: 12.5, color: bot.templatesError ? 'error.main' : 'text.secondary', px: 0.5 }}>
@@ -438,7 +451,7 @@ export function RedrawAssistant({ bot, llmModel }: { bot: Pdf2cadBot; llmModel: 
           fullWidth
           autoComplete="off"
           value={input}
-          disabled={!bot.template}
+          disabled={!bot.template || !canChat}
           onChange={(e) => setInput(e.target.value)}
           placeholder={tx.chatPh(current?.example ?? '')}
           sx={{ '& .MuiOutlinedInput-root': { borderRadius: 999, fontSize: 13 } }}
@@ -447,7 +460,7 @@ export function RedrawAssistant({ bot, llmModel }: { bot: Pdf2cadBot; llmModel: 
           <span>
             <IconButton
               type="submit"
-              disabled={!input.trim() || !bot.template}
+              disabled={!input.trim() || !bot.template || !canChat}
               aria-label={tx.send}
               sx={{
                 bgcolor: 'primary.main',

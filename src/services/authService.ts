@@ -38,16 +38,25 @@ export interface RegisterResponse {
 
 export class AuthApiError extends Error {
   readonly status?: number
+  /** Giây phải chờ (header Retry-After khi 429, nếu BE gửi + CORS cho đọc) */
+  readonly retryAfter?: number
 
   constructor(
     message: string,
     status?: number,
+    retryAfter?: number,
   ) {
     super(message)
 
     this.name = 'AuthApiError'
     this.status = status
+    this.retryAfter = retryAfter
   }
+}
+
+function retryAfterSeconds(response: Response): number | undefined {
+  const value = Number(response.headers.get('Retry-After'))
+  return Number.isFinite(value) && value > 0 ? value : undefined
 }
 
 // =========================================================
@@ -84,6 +93,7 @@ async function postAuth<T>(
       data?.message
       || getMessages().misc.authFailed(response.status),
       response.status,
+      retryAfterSeconds(response),
     )
   }
 

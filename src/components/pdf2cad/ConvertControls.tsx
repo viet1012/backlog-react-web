@@ -262,7 +262,10 @@ export function RunCard({
   onRun,
   onStop,
   onZip,
+  noPermission,
 }: {
+  /** nút bị khóa vì thiếu quyền PDF2CAD → tooltip giải thích */
+  noPermission?: { run?: boolean; stop?: boolean; zip?: boolean }
   canRun: boolean
   indeterminate: boolean
   percent: number
@@ -281,16 +284,21 @@ export function RunCard({
 
   return (
     <>
-      <Button
-        variant="contained"
-        size="large"
-        startIcon={<PlayArrowRoundedIcon />}
-        disabled={!canRun}
-        onClick={onRun}
-        sx={{ textTransform: 'none', fontWeight: 800, fontSize: 14.5, borderRadius: '10px', flexShrink: 0 }}
-      >
-        {tx.run}
-      </Button>
+      <Tooltip title={noPermission?.run ? tx.noPerm('C') : ''}>
+        <Box component="span" sx={{ display: 'flex', flexShrink: 0 }}>
+          <Button
+            variant="contained"
+            size="large"
+            fullWidth
+            startIcon={<PlayArrowRoundedIcon />}
+            disabled={!canRun}
+            onClick={onRun}
+            sx={{ textTransform: 'none', fontWeight: 800, fontSize: 14.5, borderRadius: '10px' }}
+          >
+            {tx.run}
+          </Button>
+        </Box>
+      </Tooltip>
 
       <Pdf2cadCard>
         <Box sx={{ position: 'relative' }}>
@@ -322,27 +330,37 @@ export function RunCard({
           {stage}
         </Typography>
         <Stack direction="row" sx={{ gap: 1, mt: 1 }}>
-          <Button
-            size="small"
-            variant="outlined"
-            color="error"
-            startIcon={<StopRoundedIcon />}
-            disabled={!canStop}
-            onClick={onStop}
-            sx={{ flex: 1, textTransform: 'none' }}
-          >
-            {tx.stop}
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<DownloadRoundedIcon />}
-            disabled={!canZip}
-            onClick={onZip}
-            sx={{ flex: 1.4, textTransform: 'none' }}
-          >
-            {tx.zip}
-          </Button>
+          <Tooltip title={noPermission?.stop ? tx.noPerm('D') : ''}>
+            <Box component="span" sx={{ flex: 1, display: 'flex' }}>
+              <Button
+                size="small"
+                variant="outlined"
+                color="error"
+                fullWidth
+                startIcon={<StopRoundedIcon />}
+                disabled={!canStop}
+                onClick={onStop}
+                sx={{ textTransform: 'none' }}
+              >
+                {tx.stop}
+              </Button>
+            </Box>
+          </Tooltip>
+          <Tooltip title={noPermission?.zip ? tx.noPerm('X') : ''}>
+            <Box component="span" sx={{ flex: 1.4, display: 'flex' }}>
+              <Button
+                size="small"
+                variant="outlined"
+                fullWidth
+                startIcon={<DownloadRoundedIcon />}
+                disabled={!canZip}
+                onClick={onZip}
+                sx={{ textTransform: 'none' }}
+              >
+                {tx.zip}
+              </Button>
+            </Box>
+          </Tooltip>
         </Stack>
       </Pdf2cadCard>
     </>

@@ -254,6 +254,7 @@ export const en = {
         passwordMismatch: 'Confirm Password does not match Password.',
         registerFailed: 'Unable to create account.',
         tooManyAttempts: 'Too many failed attempts, try again in 5 minutes.',
+        retryIn: (time: string) => `Try again in ${time}`,
         registerLocked: 'Registration is temporarily locked, please contact IT.',
         forbidden: 'You do not have permission to perform this action.',
         loadingSession: 'Loading account…',

@@ -48,7 +48,7 @@ function saveTemplate(name: string) {
  * Trợ lý vẽ lại (bot của pdf2cad): danh sách mẫu, hội thoại theo mẫu (server giữ ngữ cảnh qua
  * session), bản vẽ vừa tạo để xem trước. Câu gửi lúc bot đang trả lời được xếp hàng, không mất.
  */
-export function usePdf2cadBot(language: Language) {
+export function usePdf2cadBot(language: Language, canChat = true) {
   const [templates, setTemplates] = useState<Pdf2cadTemplate[] | null>(null)
   const [templatesError, setTemplatesError] = useState<string | null>(null)
   const [template, setTemplate] = useState('')
@@ -66,10 +66,13 @@ export function usePdf2cadBot(language: Language) {
   const generation = useRef(0)
   const nextId = useRef(1)
   const languageRef = useRef(language)
+  // POST /bot cần PDF2CAD/C: không có quyền thì không gửi (kể cả lời chào) để tránh 403
+  const canChatRef = useRef(canChat)
 
   useEffect(() => {
     languageRef.current = language
-  }, [language])
+    canChatRef.current = canChat
+  }, [language, canChat])
 
   useEffect(() => {
     if (!celebrate) return
@@ -121,6 +124,7 @@ export function usePdf2cadBot(language: Language) {
   }, [loadPreview])
 
   const send = useCallback((text: string) => {
+    if (!canChatRef.current) return
     const gen = generation.current
     queueRef.current = queueRef.current.then(() => {
       if (text && gen === generation.current) {

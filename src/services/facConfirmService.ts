@@ -1,4 +1,5 @@
 import { apiFetch } from './apiClient'
+import { getCurrentEmployeeId } from './authStore'
 import {
     API_BASE_URL,
 } from '../config/api'
@@ -488,7 +489,12 @@ export async function saveFacConfirmProcessTimes(
                 'Content-Type': 'application/json',
             },
 
-            body: JSON.stringify(request),
+            // employeeId: giai đoạn chuyển tiếp (auth.enforce=false) BE vẫn nhận, nhưng ưu tiên
+            // mã NV trong token – bỏ khi BE bật chặn
+            body: JSON.stringify({
+                ...request,
+                employeeId: getCurrentEmployeeId() ?? undefined,
+            }),
 
             signal,
         },

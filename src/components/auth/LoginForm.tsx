@@ -67,12 +67,15 @@ interface LoginFormProps {
   error: string
   /** Number of failed sign-ins so far */
   failCount: number
+  /** > 0: BE trả 429, khóa nút đăng nhập + đếm ngược */
+  lockedSeconds?: number
 
   onEmployeeIdChange: (value: string) => void
   onPasswordChange: (value: string) => void
   onRememberChange: (value: boolean) => void
   onTogglePassword: () => void
-  onCreateAccount: () => void
+  /** undefined = ẩn link "Tạo tài khoản" (BE đang khóa đăng ký) */
+  onCreateAccount?: () => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
 }
 
@@ -84,6 +87,7 @@ export function LoginForm({
   loading,
   error,
   failCount,
+  lockedSeconds = 0,
   onEmployeeIdChange,
   onPasswordChange,
   onRememberChange,
@@ -260,11 +264,13 @@ export function LoginForm({
         type="submit"
         variant="contained"
         size="large"
-        disabled={loading || !canSubmit}
-        endIcon={loading ? undefined : <ArrowForwardRounded />}
+        disabled={loading || !canSubmit || lockedSeconds > 0}
+        endIcon={loading || lockedSeconds > 0 ? undefined : <ArrowForwardRounded />}
         sx={loginButtonSx}
       >
-        {loading ? (
+        {lockedSeconds > 0 ? (
+          t.auth.retryIn(`${Math.floor(lockedSeconds / 60)}:${String(lockedSeconds % 60).padStart(2, '0')}`)
+        ) : loading ? (
           <Box
             component="span"
             sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
@@ -287,21 +293,23 @@ export function LoginForm({
         {t.auth.sPatrolHint}
       </Typography>
 
-      <Typography
-        sx={authModeFooterSx}
-      >
-        {t.auth.noAccount}{' '}
-
+      {onCreateAccount && (
         <Typography
-          component="button"
-          type="button"
-          onClick={onCreateAccount}
-          disabled={loading}
-          sx={authModeActionSx}
+          sx={authModeFooterSx}
         >
-          {t.auth.createAccount}
+          {t.auth.noAccount}{' '}
+
+          <Typography
+            component="button"
+            type="button"
+            onClick={onCreateAccount}
+            disabled={loading}
+            sx={authModeActionSx}
+          >
+            {t.auth.createAccount}
+          </Typography>
         </Typography>
-      </Typography>
+      )}
     </Box>
   )
 }

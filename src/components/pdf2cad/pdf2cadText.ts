@@ -19,6 +19,8 @@ const vi = {
   sessionExpired: 'Phiên đăng nhập đã hết hạn (hoặc đăng nhập từ trước khi có token). Hãy đăng nhập lại để dùng PDF → CAD.',
   forbidden: 'Tài khoản không có quyền dùng PDF → CAD.',
   relogin: 'Đăng nhập lại',
+  noPerm: (action: string) => `Bạn không có quyền PDF2CAD/${action}. Liên hệ IT nếu cần cấp quyền.`,
+  noChatPerm: 'Bạn chỉ có quyền xem: trò chuyện với bot cần quyền PDF2CAD/C.',
 
   // ---- chọn file
   dropTitle: 'Kéo thả PDF / TIFF / ảnh scan vào đây',
@@ -146,6 +148,8 @@ const en: Pdf2cadText = {
   sessionExpired: 'Your sign-in has expired (or was made before tokens existed). Sign in again to use PDF → CAD.',
   forbidden: 'Your account is not allowed to use PDF → CAD.',
   relogin: 'Sign in again',
+  noPerm: (action: string) => `You do not have permission PDF2CAD/${action}. Contact IT to request access.`,
+  noChatPerm: 'View-only access: chatting with the bot requires PDF2CAD/C.',
 
   dropTitle: 'Drag & drop PDF / TIFF / scanned images here',
   dropHint: 'or click to choose files · up to 50 files',

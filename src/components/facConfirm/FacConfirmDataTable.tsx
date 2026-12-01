@@ -743,7 +743,7 @@ function FacConfirmDataTableInner({
           return false
         }
 
-        // Người sửa: BE lấy từ token, không gửi employeeId trong body
+        // Người sửa: BE ưu tiên token; employeeId trong body do saveFacConfirmProcessTimes gắn (chuyển tiếp)
 
         // Thay đổi chưa lưu không bị xóa khi đổi công đoạn
         // => chỉ lưu khi mọi thay đổi được sửa ở công đoạn đang chọn.

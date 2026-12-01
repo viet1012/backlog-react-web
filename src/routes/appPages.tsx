@@ -65,7 +65,7 @@ import type { ThemeMode } from '../utils/uiPreferences'
  * NGUỒN DUY NHẤT cho route + sidebar + quyền xem trang.
  * App.tsx sinh <Route> (bọc PermRoute) và sidebarConfig sinh menu từ danh sách này.
  *
- * perm: [feature, action] theo /auth/me (V xem, E sửa, D xóa, X xuất / nhập).
+ * perm: [feature, action] theo /auth/me (V xem, C tạo, E sửa, D xóa, X xuất / nhập).
  * Thứ tự trong mảng = thứ tự trong sidebar (theo group).
  */
 
@@ -84,6 +84,7 @@ export const PERM = {
 
 export const ACTION = {
   VIEW: 'V',
+  CREATE: 'C',
   EDIT: 'E',
   DELETE: 'D',
   EXPORT: 'X',

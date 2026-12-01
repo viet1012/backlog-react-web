@@ -599,7 +599,8 @@ async function otRequest(
 
     try {
         // body FormData: KHÔNG set Content-Type – browser tự thêm boundary
-        response = await apiFetch(url, { cache: 'no-store', ...init, headers })
+        // 403 / 503: message BE đã hiện ở form nạp OT, không toast thêm
+        response = await apiFetch(url, { cache: 'no-store', ...init, headers, silentForbidden: true, silentUnavailable: true })
     } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') throw err
         throw new CostApiError(getMessages().costOt.errors.network)

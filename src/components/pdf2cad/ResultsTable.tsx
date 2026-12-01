@@ -36,8 +36,10 @@ export function ResultsTable({
   selectedKey: string | null
   learnStates: Record<string, LearnState>
   onSelect: (report: Pdf2cadReport) => void
-  onDownload: (output: string) => void
-  onLearn: (output: string) => void
+  /** undefined = không có quyền tải (PDF2CAD/X): tên file hiện dạng chữ */
+  onDownload?: (output: string) => void
+  /** undefined = không có quyền dạy bot (PDF2CAD/C): ẩn nút */
+  onLearn?: (output: string) => void
 }) {
   const { tx, language } = usePdf2cadText()
   const rows = job
@@ -123,14 +125,18 @@ export function ResultsTable({
                     <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
                       {r.error ? (
                         <Typography sx={{ fontSize: 12, color: 'error.main' }}>{translateServer(language, r.error)}</Typography>
-                      ) : r.output ? (
+                      ) : r.output && !onDownload ? (
+                        <Typography component="span" title={tx.noPerm('X')} sx={{ fontSize: 12.5 }}>
+                          {r.output}
+                        </Typography>
+                      ) : r.output && onDownload ? (
                         <Link
                           component="button"
                           type="button"
                           underline="hover"
                           onClick={(e) => {
                             e.stopPropagation()
-                            onDownload(r.output!)
+                            onDownload?.(r.output!)
                           }}
                           sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, fontSize: 12.5 }}
                         >
@@ -147,7 +153,7 @@ export function ResultsTable({
                         </Typography>
                       ) : null}
 
-                      {r.output && r.kind !== 'template' && (
+                      {onLearn && r.output && r.kind !== 'template' && (
                         <Button
                           size="small"
                           variant={learn?.kind === 'done' ? 'text' : 'outlined'}

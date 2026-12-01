@@ -81,6 +81,10 @@ const NOT_IDLE_PRELOADED = new Set(['/user-home'])
  * area while its chunk loads (page chunks are small: ~12–150 KB).
  */
 export function preloadRoutesWhenIdle(paths: string[]) {
+  // Dev (Vite): mỗi trang là hàng trăm module chưa bundle → tải sẵn hết sẽ chen với trang đang mở
+  // (hàng trăm request, trang đầu chờ hàng chục giây). Chỉ preload khi hover / bản build.
+  if (import.meta.env.DEV) return () => {}
+
   const queue = paths.filter((path) => pagesByRoute[path] && !NOT_IDLE_PRELOADED.has(path))
   const idle = window.requestIdleCallback
     ?? ((cb: () => void) => window.setTimeout(cb, 300))
