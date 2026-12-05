@@ -336,6 +336,7 @@ function MachineLocatorView({
   const { can } = useAuth()
   const ml = useMachineLocator(layout, can(PERM.MACHINE_LOCATOR, ACTION.EDIT), {
     canDelete: can(PERM.MACHINE_LOCATOR, ACTION.DELETE),
+    canExport: can(PERM.MACHINE_LOCATOR, ACTION.EXPORT),
   })
 
   const codes = Object.keys(ml.machines).sort(compareCodes)

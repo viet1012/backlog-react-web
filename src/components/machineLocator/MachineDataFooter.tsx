@@ -85,6 +85,17 @@ export function MachineDataFooter({ ml }: MachineDataFooterProps) {
           />
         </>
       )}
+
+      {/* Xuất S-Patrol (MACHINE_LOCATOR X): server ghi layout mọi floor ra thư mục BE S-Patrol */}
+      {ml.canExport && (
+        <PanelButton
+          disabled={ml.spatrolExporting || ml.saving}
+          title={t.locator.footer.exportSpatrolHint}
+          onClick={() => void ml.exportSpatrol()}
+        >
+          {ml.spatrolExporting ? t.locator.footer.exportingSpatrol : t.locator.footer.exportSpatrol}
+        </PanelButton>
+      )}
     </Box>
   )
 }

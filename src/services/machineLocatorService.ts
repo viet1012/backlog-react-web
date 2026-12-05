@@ -230,6 +230,24 @@ export function bulkMachineEdits(
   })
 }
 
+// Xuất layout mọi floor ra thư mục BE S-Patrol (MACHINE_LOCATOR X).
+// Server dùng dữ liệu đã lưu: thay đổi chưa lưu trên trình duyệt không được xuất.
+export interface SpatrolExportResult {
+  outDir: string
+  layouts: {
+    id: string
+    name: string
+    machines: number
+    imageSize: [number, number]
+    overviewSize: [number, number]
+    version: number
+  }[]
+}
+
+export function exportSpatrolLayouts(): Promise<SpatrolExportResult> {
+  return request<SpatrolExportResult>(`${API_URL}/export-spatrol`, { method: 'POST' }, true)
+}
+
 export function isStoreConflict(error: unknown): boolean {
   return error instanceof MachineStoreError && error.code === 'conflict'
 }

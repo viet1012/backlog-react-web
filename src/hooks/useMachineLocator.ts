@@ -8,6 +8,7 @@ import {
 import {
   bulkMachineEdits,
   confirmMachine,
+  exportSpatrolLayouts,
   isStoreConflict,
   loadMachineStore,
   machineStoreErrorMessage,
@@ -244,7 +245,8 @@ export function useMachineLocator(
   // MACHINE_LOCATOR E: sửa / rename / confirm / revert / bulk / nhập JSON / xuất CSV-JSON-PNG
   canWrite: boolean,
   // MACHINE_LOCATOR D: xóa máy (kể cả op del khi nhập JSON)
-  { canDelete = false }: { canDelete?: boolean } = {},
+  // MACHINE_LOCATOR X: xuất layout sang S-Patrol
+  { canDelete = false, canExport = false }: { canDelete?: boolean, canExport?: boolean } = {},
 ) {
   // dữ liệu floor đã lưu trên server + version để gửi ifVersion khi ghi
   const [data, setData] = useState<LayoutData>(EMPTY_DATA)
@@ -1792,6 +1794,39 @@ export function useMachineLocator(
     }
   }
 
+  // Xuất S-Patrol: server ghi layout mọi floor (dữ liệu đã lưu) ra thư mục BE S-Patrol
+  const [spatrolExporting, setSpatrolExporting] = useState(false)
+
+  async function exportSpatrol() {
+    if (!canExport || spatrolExporting) return
+
+    // server chỉ xuất dữ liệu đã lưu -> nhắc lưu trước để khỏi xuất thiếu
+    if (draft && draft.dirty) {
+      setStatus(L().msg.saveBeforeSpatrolExport(draft.code), 'err')
+      return
+    }
+
+    if (batch?.running || pendingFitCount) {
+      setStatus(L().msg.saveBatchBeforeSpatrolExport, 'err')
+      return
+    }
+
+    setSpatrolExporting(true)
+    setStatus(L().msg.spatrolExporting)
+
+    try {
+      const res = await exportSpatrolLayouts()
+
+      setStatus(L().msg.spatrolExported(
+        res.layouts.map((l) => `${l.name} ${l.machines}`).join(', '),
+      ), 'ok')
+    } catch (e) {
+      setStatus(L().msg.spatrolExportFailed(e instanceof Error ? e.message : ''), 'err')
+    } finally {
+      setSpatrolExporting(false)
+    }
+  }
+
   // false: đang có thay đổi chưa lưu, không mở hộp chọn file
   function canStartImport(): boolean {
     if (!canWrite) return false
@@ -2104,6 +2139,9 @@ export function useMachineLocator(
     exportCsv,
     exportJson,
     exportPng,
+    canExport,
+    spatrolExporting,
+    exportSpatrol,
     canStartImport,
     importJson,
   }
