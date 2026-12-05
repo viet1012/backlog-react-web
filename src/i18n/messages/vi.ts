@@ -1512,6 +1512,8 @@ export const vi: Messages = {
         title: 'Machine Locator',
         subtitle: 'Vị trí máy',
         subtitleWithLayout: (name) => `Vị trí máy — ${name}`,
+        spatrolFlowTab: 'Luồng xuất S-Patrol',
+        spatrolFlowSubtitle: 'Nút “Xuất S-Patrol” đưa vị trí máy sang app S-Patrol như thế nào',
         switchLayoutTitle: 'Chuyển layout?',
         switchLayoutBody: (dirty, target) => `Thay đổi chưa lưu của ${dirty} sẽ bị bỏ nếu chuyển sang ${target}.`,
         discardAndSwitch: 'Bỏ thay đổi và chuyển',

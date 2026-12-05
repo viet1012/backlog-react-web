@@ -1,3 +1,4 @@
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined'
 import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded'
 import {
   Box,
@@ -41,6 +42,7 @@ import {
   type ElsewhereMatch,
 } from '../../components/machineLocator/MachineList'
 import { MapCanvas } from '../../components/machineLocator/MapCanvas'
+import { SpatrolFlowPanel } from '../../components/machineLocator/SpatrolFlowPanel'
 import {
   codeFontFamily,
   mapColors,
@@ -75,6 +77,7 @@ const PREF_LAYOUT = 'machine-locator:layout'
 // đã tự mở hướng dẫn lần đầu
 const PREF_HELP_SEEN = 'machine-locator:helpSeen'
 const DEFAULT_MACHINE_LAYOUT_ID = 'factory-b-f1'
+const SPATROL_FLOW_TAB = 'spatrol-flow'
 
 interface OtherLayoutCodes {
   id: string
@@ -173,8 +176,26 @@ export function MachineLocatorPage({
     )
   }
 
+  // Tab "Luồng xuất S-Patrol" (?view=spatrol-flow): thay bản đồ bằng sơ đồ giải thích
+  const showFlow = searchParams.get('view') === SPATROL_FLOW_TAB
+
+  function openFlow() {
+    navigate({ search: `?view=${SPATROL_FLOW_TAB}`, hash: '' }, { replace: true })
+  }
+
   const requestSwitch = useStableCallback((id: string, code?: string) => {
-    if (id === layoutId) return
+    if (id === (showFlow ? SPATROL_FLOW_TAB : layoutId)) return
+
+    // rời bản đồ sang tab sơ đồ cũng mất thay đổi chưa lưu -> hỏi như chuyển xưởng
+    if (id === SPATROL_FLOW_TAB) {
+      if (dirtyCode.current) {
+        setPending({ layoutId: id, dirty: dirtyCode.current })
+        return
+      }
+
+      openFlow()
+      return
+    }
 
     if (dirtyCode.current) {
       setPending({ layoutId: id, code, dirty: dirtyCode.current })
@@ -209,10 +230,10 @@ export function MachineLocatorPage({
     <PageShell>
       <PageHeader
         title={t.locator.title}
-        subtitle={t.locator.subtitleWithLayout(layout.name)}
+        subtitle={showFlow ? t.locator.spatrolFlowSubtitle : t.locator.subtitleWithLayout(layout.name)}
         bottom={(
           <Tabs
-            value={layout.id}
+            value={showFlow ? SPATROL_FLOW_TAB : layout.id}
             onChange={(_, v: string) => requestSwitch(v)}
             variant="scrollable"
             scrollButtons={false}
@@ -231,20 +252,31 @@ export function MachineLocatorPage({
             {(layouts ?? []).map((l) => (
               <Tab key={l.id} value={l.id} label={l.name} />
             ))}
+            <Tab
+              value={SPATROL_FLOW_TAB}
+              icon={<AccountTreeOutlinedIcon sx={{ fontSize: 16 }} />}
+              iconPosition="start"
+              label={t.locator.spatrolFlowTab}
+              sx={{ ml: 1.5, gap: 0.5, borderLeft: 1, borderColor: 'divider' }}
+            />
           </Tabs>
         )}
         mode={mode}
         onToggleMode={onToggleMode}
       />
 
-      {/* key: đổi layout thì bỏ chọn máy, xoá ô tìm, fit lại bản đồ */}
-      <MachineLocatorView
-        key={layout.id}
-        layout={layout}
-        otherLayouts={otherLayouts}
-        onDirtyChange={onDirtyChange}
-        onOpenElsewhere={requestSwitch}
-      />
+      {showFlow ? (
+        <SpatrolFlowPanel />
+      ) : (
+        // key: đổi layout thì bỏ chọn máy, xoá ô tìm, fit lại bản đồ
+        <MachineLocatorView
+          key={layout.id}
+          layout={layout}
+          otherLayouts={otherLayouts}
+          onDirtyChange={onDirtyChange}
+          onOpenElsewhere={requestSwitch}
+        />
+      )}
 
       <Dialog
         open={!!pending}
@@ -257,7 +289,9 @@ export function MachineLocatorPage({
         <DialogContent sx={{ fontSize: 13 }}>
           {t.locator.switchLayoutBody(
             String(pending?.dirty ?? ''),
-            findLayout(pending?.layoutId)?.name ?? '',
+            pending?.layoutId === SPATROL_FLOW_TAB
+              ? t.locator.spatrolFlowTab
+              : findLayout(pending?.layoutId)?.name ?? '',
           )}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -267,7 +301,8 @@ export function MachineLocatorPage({
           <AppButton
             appearance="destructive"
             onClick={() => {
-              if (pending) switchLayout(pending.layoutId, pending.code)
+              if (pending?.layoutId === SPATROL_FLOW_TAB) openFlow()
+              else if (pending) switchLayout(pending.layoutId, pending.code)
               dirtyCode.current = null
               setPending(null)
             }}

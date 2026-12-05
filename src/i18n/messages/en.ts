@@ -1620,6 +1620,8 @@ export const en = {
         title: 'Machine Locator',
         subtitle: 'Machine positions',
         subtitleWithLayout: (name: string) => `Machine positions — ${name}`,
+        spatrolFlowTab: 'S-Patrol export flow',
+        spatrolFlowSubtitle: 'How “Export S-Patrol” brings machine positions to the S-Patrol app',
         switchLayoutTitle: 'Switch layout?',
         switchLayoutBody: (dirty: string, target: string) => `Unsaved changes to ${dirty} will be discarded if you switch to ${target}.`,
         discardAndSwitch: 'Discard changes and switch',
