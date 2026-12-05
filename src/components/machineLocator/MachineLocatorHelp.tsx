@@ -44,7 +44,103 @@ interface HelpGroup {
   title: string
   // chỉ có ở chế độ sửa (ADMIN)
   write: boolean
+  // tab có sơ đồ luồng phía trên danh sách
+  flow?: boolean
   items: HelpItem[]
+}
+
+// =========================================================
+// LUỒNG XUẤT S-PATROL (nút "Xuất S-Patrol" -> POST /api/machine-locator/export-spatrol)
+// Đổi hành vi ở SpatrolLayoutExportService (backlog-be) / useMachineLocator.exportSpatrol thì sửa cả đây
+// =========================================================
+
+interface FlowStep {
+  title: string
+  where: string
+  desc: string
+}
+
+const SPATROL_FLOW: FlowStep[] = [
+  {
+    title: 'Chỉnh khung máy và bấm Lưu',
+    where: 'Machine Locator',
+    desc: 'Sửa vị trí máy như bình thường rồi bấm “Lưu”. Mỗi lần lưu, phiên bản (version) của xưởng tăng thêm 1.',
+  },
+  {
+    title: 'Bấm “Xuất S-Patrol”',
+    where: 'Machine Locator',
+    desc: 'Nút ở chân khung bên phải. Một lần bấm xuất cả 3 xưởng (Fac A, B, C), không phụ thuộc tab đang mở.',
+  },
+  {
+    title: 'Server backlog tạo file bản đồ',
+    where: 'Server backlog',
+    desc: 'Lấy dữ liệu ĐÃ LƯU của từng xưởng, tạo: ảnh bản vẽ, ảnh xem toàn cảnh (thu nhỏ nhưng giữ rõ nét) và danh sách vị trí máy. '
+      + 'Tạo xong hết mới ghi; ghi kiểu thay file an toàn nên app đang đọc cũng không bị lỗi.',
+  },
+  {
+    title: 'Server S-Patrol có bản mới ngay',
+    where: 'Server S-Patrol',
+    desc: 'File nằm trong thư mục mà server S-Patrol đang phục vụ. Không cần khởi động lại hay làm gì thêm.',
+  },
+  {
+    title: 'App S-Patrol hiện bản đồ mới',
+    where: 'Điện thoại',
+    desc: 'Lần tới app tải bản đồ (mở lại màn hình bản đồ hoặc mở lại app) sẽ thấy vị trí máy mới. '
+      + 'App thấy version đổi nên tải lại cả ảnh bản vẽ.',
+  },
+]
+
+function SpatrolFlow() {
+  return (
+    <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid' }}>
+      {SPATROL_FLOW.map((s, i) => {
+        const last = i === SPATROL_FLOW.length - 1
+
+        return (
+          <Box component="li" key={s.title} sx={{ display: 'flex', gap: 1.25 }}>
+            {/* số bước + đường nối xuống bước sau */}
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: '0 0 auto' }}>
+              <Box
+                sx={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: '50%',
+                  bgcolor: 'primary.main',
+                  color: 'primary.contrastText',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                {i + 1}
+              </Box>
+              {!last && <Box sx={{ flex: 1, width: 2, bgcolor: 'divider', my: 0.5 }} />}
+            </Box>
+
+            <Box sx={{ pb: last ? 0 : 1.5, minWidth: 0, fontSize: 12.5, lineHeight: 1.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap', minHeight: 24 }}>
+                <Box sx={{ fontWeight: 700, color: 'text.primary' }}>{s.title}</Box>
+                <Box
+                  sx={{
+                    px: 0.75,
+                    borderRadius: 1,
+                    border: 1,
+                    borderColor: 'divider',
+                    fontSize: 11,
+                    color: 'text.secondary',
+                  }}
+                >
+                  {s.where}
+                </Box>
+              </Box>
+              <Box sx={{ color: 'text.secondary' }}>{s.desc}</Box>
+            </Box>
+          </Box>
+        )
+      })}
+    </Box>
+  )
 }
 
 const GROUPS: HelpGroup[] = [
@@ -136,6 +232,23 @@ const GROUPS: HelpGroup[] = [
       { name: 'Lưu', keys: [], desc: 'Nút “Lưu”: ghi thay đổi của máy đang sửa.' },
       { name: 'Hủy thay đổi', keys: [], desc: 'Nút “Hủy thay đổi”: bỏ mọi thay đổi chưa lưu của máy này.' },
       { name: 'Đúng rồi', keys: [], desc: 'Máy cần soát: nút “Đúng rồi” đánh dấu đã soát, giữ nguyên khung hiện tại.' },
+    ],
+  },
+  {
+    id: 'spatrol',
+    title: 'Xuất S-Patrol',
+    write: false,
+    flow: true,
+    items: [
+      { name: 'Xuất S-Patrol dùng để làm gì?', keys: [], desc: 'Đưa vị trí máy trong Machine Locator sang app S-Patrol trên điện thoại, để người đi tuần xem máy trên bản đồ.' },
+      { name: 'Ai bấm được?', keys: [], desc: 'Người có quyền Xuất / Nhập của Machine Locator. Không thấy nút “Xuất S-Patrol” nghĩa là chưa có quyền – liên hệ quản trị (IT).' },
+      { name: 'Chỉ xuất dữ liệu đã lưu', keys: [], desc: 'Đang sửa dở một máy hoặc còn kết quả ôm hàng loạt chưa lưu thì nút sẽ nhắc Lưu / Hủy trước, để không xuất thiếu.' },
+      { name: 'Xuất xong thấy gì?', keys: [], desc: 'Dòng trạng thái báo “Đã xuất sang S-Patrol: Fac A 213, Fac B 137, Fac C 165 máy” – số máy của từng xưởng vừa xuất.' },
+      { name: 'Xuất bị lỗi thì sao?', keys: [], desc: 'Hiện “Xuất S-Patrol thất bại: …”. Khi đó không file nào bị thay, app vẫn dùng bản cũ. Chụp lại nội dung lỗi gửi IT.' },
+      { name: 'Bấm nhiều lần có sao không?', keys: [], desc: 'Không sao. Mỗi lần bấm ghi đè bằng dữ liệu mới nhất; bấm khi không có gì thay đổi thì app vẫn như cũ.' },
+      { name: 'Bao lâu app thấy thay đổi?', keys: [], desc: 'Server có bản mới ngay sau khi xuất (vài giây). Trên điện thoại: mở lại màn hình bản đồ, nếu chưa thấy thì mở lại app.' },
+      { name: 'Chỉ đổi ảnh bản vẽ, app vẫn hiện ảnh cũ', keys: [], desc: 'App chỉ tải lại ảnh khi version xưởng đổi. Lưu lại một máy bất kỳ (version tăng) rồi bấm “Xuất S-Patrol” lần nữa.' },
+      { name: 'Sửa xong quên xuất', keys: [], desc: 'Lưu trong Machine Locator KHÔNG tự đưa sang app. Phải bấm “Xuất S-Patrol” thì app mới có bản mới.' },
     ],
   },
 ]
@@ -271,6 +384,14 @@ export function MachineLocatorHelp({ open, canWrite, onClose }: MachineLocatorHe
                   <Tab key={g.id} value={g.id} label={g.title} />
                 ))}
               </Tabs>
+            )}
+            {active.flow && (
+              <>
+                <SpatrolFlow />
+                <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.secondary', mt: 0.5 }}>
+                  Câu hỏi thường gặp
+                </Typography>
+              </>
             )}
             <ItemList items={active.items} />
           </>
