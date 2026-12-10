@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "export:spatrol": "node scripts/machine-locator/export-spatrol.mjs"
+    "export:spatrol": "node scripts/machine-locator/export-spatrol.mjs",
+    "export:pc-slides": "powershell -NoProfile -File scripts/pc-training/export-slides.ps1"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

@@ -325,6 +325,8 @@ export function AiLogsPage({ mode, onToggleMode }: AiLogsPageProps) {
   const [exporting, setExporting] = useState(false)
   // Xuất Excel log cần ASSISTANT_LOG X
   const canExport = usePerm(PERM.ASSISTANT_LOG, ACTION.EXPORT)
+  // Tab con "Quản lý quyền" chỉ hiện khi có PERMISSION V (mở bằng link thì panel tự báo thiếu quyền)
+  const canManagePerms = usePerm(PERM.PERMISSION, ACTION.VIEW)
 
   // đổi bộ lọc → về trang đầu
   function changeFilters(next: AiLogFilters) {
@@ -478,7 +480,7 @@ export function AiLogsPage({ mode, onToggleMode }: AiLogsPageProps) {
                   aria-label={t.aiLogs.tabs.auth}
                   sx={mainTabsSx}
                 >
-                  {AUTH_GUIDE_SECTIONS.map((s) => (
+                  {AUTH_GUIDE_SECTIONS.filter((s) => s.value !== 'manage' || canManagePerms || authSection === 'manage').map((s) => (
                     <Tab key={s.value} value={s.value} icon={s.icon} iconPosition="start" label={s.label[language]} />
                   ))}
                 </Tabs>

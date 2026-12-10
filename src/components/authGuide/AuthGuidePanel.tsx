@@ -25,9 +25,10 @@ import {
 } from './AuthGuideParts'
 import { AssignReference, AssignSimulator } from './AssignSimulator'
 import { AuthFlowDiagram } from './AuthFlowDiagram'
+import { PermissionManager } from './PermissionManager'
 import type { AuthGuideSection } from './authGuideSections'
 
-// Tài liệu tĩnh (vi / en), không gọi API. Tab "Phân quyền" của trang Admin.
+// Tab "Phân quyền" của trang Admin: tài liệu tĩnh (vi / en) + Quản lý quyền (gọi API, PermissionManager).
 
 const PREFIX = 'F2_ProductionControl_'
 
@@ -477,6 +478,7 @@ function MyAccess() {
 // =========================================================
 
 const CONTENT: Record<AuthGuideSection, () => ReactNode> = {
+  manage: () => <PermissionManager />,
   how: () => <AuthFlowDiagram />,
   tables: () => <Tables />,
   roles: () => <Roles />,

@@ -55,6 +55,7 @@ const GROUP_ORDER: MenuGroupId[] = [
     'planning',
     'management',
     'monitoring',
+    'documents',
     'setting',
 ]
 
@@ -86,6 +87,7 @@ export const groupAccent:
     planning: { light: '#0284c7', dark: '#38bdf8' },
     management: { light: '#7c3aed', dark: '#a78bfa' },
     monitoring: { light: '#d97706', dark: '#fbbf24' },
+    documents: { light: '#db2777', dark: '#f472b6' },
     setting: { light: '#059669', dark: '#34d399' },
 }
 

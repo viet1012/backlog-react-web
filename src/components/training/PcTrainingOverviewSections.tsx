@@ -6,12 +6,16 @@ import {
   LocalShippingRounded,
   ScheduleRounded,
 } from '@mui/icons-material'
-import { Box, Chip, Stack, Typography } from '@mui/material'
+import { Box, ButtonBase, Chip, Stack, Typography } from '@mui/material'
+import { useState } from 'react'
 import { alpha } from '@mui/material/styles'
 import { primaryOrderFlow, replacementBranch, TODO_SOURCE_CONFIRMATION } from '../../data/training/pcOrderFlow'
+import { pcCodePrefixes } from '../../data/training/pcQuickReference'
 import { pcTrainingModules } from '../../data/training/pcTrainingModules'
+import type { OrderFlowNode } from '../../types/pcTraining'
 import { GlassPanel } from '../common/GlassPanel'
 import { PcTrainingSection } from './PcTrainingSection'
+import { openTrainingModule } from './pcTrainingEvents'
 
 const responsibilities = [
   { icon: <AssignmentTurnedInRounded />, title: 'Order Control', text: 'Theo dõi đơn hàng từ khi nhận đến khi hoàn thành và xuất khỏi nhà máy.' },
@@ -23,12 +27,16 @@ const responsibilities = [
 export function PcOverviewSection() {
   return (
     <PcTrainingSection id="overview" number="02" title="Production Control làm gì?" description="Bốn nhóm trách nhiệm cốt lõi được tổng hợp từ tài liệu đào tạo.">
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 1 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 0.8 }}>
         {responsibilities.map((item) => (
-          <GlassPanel key={item.title} sx={{ p: 1.5 }}>
-            <Box sx={{ color: 'primary.main', '& svg': { fontSize: 20 } }}>{item.icon}</Box>
-            <Typography sx={{ mt: 0.65, fontSize: 13, fontWeight: 800 }}>{item.title}</Typography>
-            <Typography color="text.secondary" sx={{ mt: 0.45, fontSize: 12, lineHeight: 1.55 }}>{item.text}</Typography>
+          <GlassPanel key={item.title} sx={{ p: 1.2, display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+            <Box sx={(theme) => ({ flexShrink: 0, width: 34, height: 34, display: 'grid', placeItems: 'center', borderRadius: 1.5, color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1), '& svg': { fontSize: 19 } })}>
+              {item.icon}
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontSize: 14.5, fontWeight: 800, lineHeight: 1.3 }}>{item.title}</Typography>
+              <Typography color="text.secondary" sx={{ mt: 0.3, fontSize: 13.5, lineHeight: 1.5 }}>{item.text}</Typography>
+            </Box>
           </GlassPanel>
         ))}
       </Box>
@@ -36,32 +44,87 @@ export function PcOverviewSection() {
   )
 }
 
-export function PcOrderFlow() {
+// Mã trong sơ đồ → dòng tương ứng trong bảng tra cứu (giải thích + ví dụ số thật trong tài liệu)
+const codeInfoOf = (label: string) => pcCodePrefixes.find((item) => item.prefix === label)
+
+function FlowNode({ node, active, onSelect }: { node: OrderFlowNode; active: boolean; onSelect: () => void }) {
   return (
-    <PcTrainingSection id="order-flow" number="03" title="Order Flow" description="Quan hệ mã đơn hàng đã được xác nhận trong tài liệu.">
-      <GlassPanel sx={{ p: { xs: 1.5, md: 2 } }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ alignItems: 'stretch' }}>
+    <ButtonBase
+      onClick={onSelect}
+      aria-pressed={active}
+      sx={(theme) => ({
+        width: '100%', minHeight: 64, p: 1, display: 'grid', placeItems: 'center', textAlign: 'center', borderRadius: 2,
+        border: '1px solid', transition: 'background-color 150ms ease, border-color 150ms ease, transform 150ms ease',
+        borderColor: active ? theme.palette.primary.main : alpha(theme.palette.primary.main, 0.24),
+        bgcolor: alpha(theme.palette.primary.main, active ? 0.16 : 0.05),
+        boxShadow: active ? `0 0 0 3px ${alpha(theme.palette.primary.main, 0.15)}` : 'none',
+        '&:hover': { bgcolor: alpha(theme.palette.primary.main, active ? 0.18 : 0.1) },
+        '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+      })}
+    >
+      <Box>
+        <Typography sx={{ color: 'primary.main', fontSize: 20, fontWeight: 900, lineHeight: 1.1 }}>{node.label}</Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.25, fontSize: 12.5 }}>{node.caption}</Typography>
+      </Box>
+    </ButtonBase>
+  )
+}
+
+export function PcOrderFlow() {
+  const [selectedId, setSelectedId] = useState<string>(primaryOrderFlow[0].id)
+  const allNodes = [...primaryOrderFlow, replacementBranch]
+  const selected = allNodes.find((node) => node.id === selectedId) ?? primaryOrderFlow[0]
+  const info = codeInfoOf(selected.label)
+
+  return (
+    <PcTrainingSection id="order-flow" number="03" title="Order Flow" description="Bấm vào từng mã để xem ý nghĩa và ví dụ số thật trong tài liệu.">
+      <GlassPanel sx={{ p: { xs: 1.25, md: 1.5 } }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={0.75} sx={{ alignItems: 'stretch' }}>
           {primaryOrderFlow.map((node, index) => (
-            <Stack key={node.id} direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ flex: 1, alignItems: 'center' }}>
-              <Box sx={(theme) => ({ width: '100%', minHeight: 88, p: 1.25, display: 'grid', placeItems: 'center', textAlign: 'center', borderRadius: 2, border: '1px solid', borderColor: alpha(theme.palette.primary.main, 0.24), bgcolor: alpha(theme.palette.primary.main, 0.06) })}>
-                <Box>
-                  <Typography sx={{ color: 'primary.main', fontSize: 20, fontWeight: 900 }}>{node.label}</Typography>
-                  <Typography color="text.secondary" sx={{ mt: 0.3, fontSize: 11.5 }}>{node.caption}</Typography>
-                </Box>
-              </Box>
+            <Stack key={node.id} direction={{ xs: 'column', md: 'row' }} spacing={0.75} sx={{ flex: 1, alignItems: 'center' }}>
+              <FlowNode node={node} active={node.id === selectedId} onSelect={() => setSelectedId(node.id)} />
               {index < primaryOrderFlow.length - 1 && <ArrowForwardRounded sx={{ flexShrink: 0, color: 'text.disabled', transform: { xs: 'rotate(90deg)', md: 'none' } }} />}
             </Stack>
           ))}
         </Stack>
-        <Box sx={(theme) => ({ mt: 1.25, p: 1.25, display: 'flex', gap: 1, alignItems: 'center', borderRadius: 2, border: '1px dashed', borderColor: alpha(theme.palette.warning.main, 0.4), bgcolor: alpha(theme.palette.warning.main, 0.06) })}>
-          <AccountTreeRounded color="warning" />
-          <Box>
-            <Typography sx={{ fontSize: 12.5, fontWeight: 800 }}>{replacementBranch.label} · Nhánh riêng</Typography>
-            <Typography color="text.secondary" sx={{ fontSize: 11.5 }}>{replacementBranch.caption}; được tạo tham chiếu từ 41* trong quy trình của tài liệu.</Typography>
+
+        <Box sx={{ mt: 1, display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1.4fr)' }, gap: 1 }}>
+          <ButtonBase
+            onClick={() => setSelectedId(replacementBranch.id)}
+            aria-pressed={selectedId === replacementBranch.id}
+            sx={(theme) => ({
+              p: 1, gap: 1, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 2, border: '1px dashed',
+              borderColor: selectedId === replacementBranch.id ? theme.palette.warning.main : alpha(theme.palette.warning.main, 0.4),
+              bgcolor: alpha(theme.palette.warning.main, selectedId === replacementBranch.id ? 0.14 : 0.06),
+            })}
+          >
+            <AccountTreeRounded color="warning" />
+            <Box>
+              <Typography sx={{ fontSize: 14, fontWeight: 800 }}>{replacementBranch.label} · Nhánh riêng</Typography>
+              <Typography color="text.secondary" sx={{ fontSize: 12.5 }}>{replacementBranch.caption}; tạo tham chiếu từ 41*.</Typography>
+            </Box>
+          </ButtonBase>
+
+          <Box
+            aria-live="polite"
+            sx={(theme) => ({ p: 1.1, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: alpha(theme.palette.background.paper, 0.6) })}
+          >
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <Typography sx={{ fontSize: 14, fontWeight: 900, color: 'primary.main' }}>{selected.label}</Typography>
+              {info?.example && (
+                <Box component="code" sx={(theme) => ({ px: 0.75, py: 0.15, borderRadius: 1, fontSize: 13, fontWeight: 700, bgcolor: alpha(theme.palette.primary.main, 0.1) })}>
+                  VD: {info.example}
+                </Box>
+              )}
+            </Stack>
+            <Typography color="text.secondary" sx={{ mt: 0.35, fontSize: 13.5, lineHeight: 1.5 }}>
+              {info?.meaning ?? selected.caption}
+            </Typography>
           </Box>
         </Box>
+
         {TODO_SOURCE_CONFIRMATION.map((note) => (
-          <Typography key={note} color="text.disabled" sx={{ mt: 1, fontSize: 10.5 }}>{note}</Typography>
+          <Typography key={note} color="text.disabled" sx={{ mt: 0.75, fontSize: 11.5 }}>{note}</Typography>
         ))}
       </GlassPanel>
     </PcTrainingSection>
@@ -74,7 +137,7 @@ export function PcTrainingRoadmap() {
       id="roadmap"
       number="05"
       title="Bạn sẽ tìm hiểu những gì?"
-      description="Hành trình onboarding qua tám chủ đề nghiệp vụ Production Control."
+      description="Tám chủ đề nghiệp vụ — bấm vào thẻ để mở nội dung chi tiết."
     >
       <Box
         sx={{
@@ -107,12 +170,22 @@ export function PcTrainingRoadmap() {
           return (
             <GlassPanel
               key={module.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Mở chủ đề ${module.number}: ${module.title}`}
+              onClick={() => openTrainingModule(module.id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  openTrainingModule(module.id)
+                }
+              }}
               sx={(theme) => ({
                 position: 'relative',
 
-                minHeight: 128,
+                p: 1.25,
 
-                p: 1.6,
+                cursor: 'pointer',
 
                 overflow: 'hidden',
 
@@ -255,7 +328,7 @@ export function PcTrainingRoadmap() {
                         : 0.26,
                     )}`,
 
-                    fontSize: 11.5,
+                    fontSize: 13,
                     fontWeight: 900,
 
                     letterSpacing: '0.04em',
@@ -282,7 +355,7 @@ export function PcTrainingRoadmap() {
                     sx={{
                       color: 'primary.main',
 
-                      fontSize: 9,
+                      fontSize: 10,
                       fontWeight: 900,
 
                       letterSpacing: '0.12em',
@@ -298,7 +371,7 @@ export function PcTrainingRoadmap() {
                     sx={{
                       mt: 0.45,
 
-                      fontSize: 12.5,
+                      fontSize: 14,
                       fontWeight: 850,
 
                       lineHeight: 1.4,
@@ -315,9 +388,9 @@ export function PcTrainingRoadmap() {
               <Typography
                 color="text.secondary"
                 sx={{
-                  mt: 1.15,
+                  mt: 0.75,
 
-                  fontSize: 11.3,
+                  fontSize: 12.5,
                   lineHeight: 1.5,
 
                   display: '-webkit-box',
@@ -333,7 +406,7 @@ export function PcTrainingRoadmap() {
               <Box
                 sx={{
                   mt: 'auto',
-                  pt: 1.2,
+                  pt: 0.8,
                 }}
               >
                 <Stack
@@ -355,7 +428,7 @@ export function PcTrainingRoadmap() {
                         sx={{
                           height: 22,
 
-                          fontSize: 9.5,
+                          fontSize: 10.5,
 
                           '& .MuiChip-label': {
                             px: 0.75,
@@ -372,7 +445,7 @@ export function PcTrainingRoadmap() {
                       sx={{
                         height: 22,
 
-                        fontSize: 9.5,
+                        fontSize: 10.5,
 
                         '& .MuiChip-label': {
                           px: 0.75,

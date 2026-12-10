@@ -16,6 +16,9 @@ import {
   PcTrainingFinalCta,
   PcWarningsSection,
 } from '../../components/training/PcTrainingReferenceSections'
+import { PcBasicTermsSection } from '../../components/training/PcBasicTermsSection'
+import { PcQuickReferenceSection } from '../../components/training/PcQuickReferenceSection'
+import { PcSelfCheckSection } from '../../components/training/PcSelfCheckSection'
 import { PcSystemsSection } from '../../components/training/PcSystemsSection'
 import { PcTerminologySection } from '../../components/training/PcTerminologySection'
 
@@ -93,8 +96,8 @@ export function PcTrainingPage({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: {
-                  xs: 3,
-                  md: 4,
+                  xs: 2,
+                  md: 2.5,
                 },
               }}
             >
@@ -114,13 +117,19 @@ export function PcTrainingPage({
 
               <PcOrderFlow />
 
+              <PcBasicTermsSection onNavigate={navigateTo} />
+
               <PcSystemsSection />
 
               <PcTrainingRoadmap />
 
               <PcTrainingModules />
 
+              <PcQuickReferenceSection />
+
               <PcTerminologySection />
+
+              <PcSelfCheckSection />
 
               <PcWarningsSection />
 

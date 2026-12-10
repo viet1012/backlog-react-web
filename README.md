@@ -10,7 +10,7 @@ Frontend thuần (SPA). Dữ liệu và đăng nhập đi qua backend `backlog-b
 - [Chi tiết từng chức năng](#chi-tiết-từng-chức-năng)
 - [Công nghệ](#công-nghệ) · [Bắt đầu](#bắt-đầu) · [Cấu hình môi trường](#cấu-hình-môi-trường)
 - [Đăng nhập & phân quyền](#đăng-nhập--phân-quyền) · [Cấu trúc thư mục](#cấu-trúc-thư-mục)
-- [Script Machine Locator](#script-machine-locator) · [Build & triển khai](#build--triển-khai)
+- [Script Machine Locator](#script-machine-locator) · [Script ảnh slide PC Training](#script-ảnh-slide-pc-training) · [Build & triển khai](#build--triển-khai)
 - [Lịch sử thay đổi](#lịch-sử-thay-đổi)
 
 ---
@@ -376,10 +376,15 @@ Trang chủ, là trang mặc định của **mọi tài khoản** sau khi đăng
 
 ### 10. PC Training
 
-Tài liệu **đào tạo nhập môn cho nhân viên PC**. Trang đang ẩn khỏi menu nhưng vẫn mở được bằng URL.
+Tài liệu **đào tạo nhập môn cho nhân viên PC**, nằm ở nhóm menu **TÀI LIỆU** (`/pc-training`). Cần quyền `PC_DOCUMENT / V` (cấp ở *Admin › Phân quyền › Quản lý quyền*; ADMIN có sẵn).
 
-- Thanh điều hướng theo mục: Overview, Flow, Systems, Roadmap, Modules, Terms, Notes.
-- Tra cứu thuật ngữ.
+- Thanh điều hướng theo mục: Overview, Flow, Basics, Systems, Roadmap, Modules, Quick ref, Terms, Self-check, Notes, Resources.
+- **Order Flow** bấm từng mã (LOT, 41\*, 101\*, 52\*, 42\*) để xem ý nghĩa + ví dụ số thật.
+- **Thuật ngữ cơ bản** (12 thẻ) ngay sau Order Flow; đủ 56 thuật ngữ + ô tìm ở mục Terms.
+- **Roadmap**: bấm thẻ → mở đúng chủ đề bên dưới và cuộn tới.
+- **Hình minh họa**: mỗi chủ đề có dải ảnh slide gốc, bấm để phóng to (← → chuyển, Esc đóng). Ảnh ở `public/training/pc/`, danh sách ở [pcSlideImages.ts](src/data/training/pcSlideImages.ts). Xuất lại: xem [Script ảnh slide PC Training](#script-ảnh-slide-pc-training).
+- **Tra cứu nhanh**: dán số để biết là mã gì, Print Comment, màu kết quả Malsy, format ngày, ShipBy…
+- **Tự kiểm tra**: câu hỏi trắc nghiệm theo chủ đề. **Tiến độ học** từng chủ đề lưu ở `localStorage` (`pc-training:completed-modules`).
 - 8 module:
   1. Thuật ngữ & hệ thống
   2. Tool hỗ trợ PC
@@ -491,6 +496,7 @@ npm run dev                              # http://localhost:5173
 | `npm run lint` | oxlint |
 | `npm test` | Chạy toàn bộ test (Vitest) 1 lần |
 | `npm run test:watch` | Chạy test và tự chạy lại mỗi khi sửa code |
+| `npm run export:pc-slides` | Xuất lại ảnh slide cho trang PC Training (cần PowerPoint + Python Pillow) |
 | `npx vitest run src/theme/statusTones.test.ts` | Chỉ chạy 1 file test |
 | `npx vitest run -t "deadlineTone"` | Chỉ chạy test có tên chứa chữ này |
 
@@ -568,6 +574,7 @@ URL của Remain PO Control đang hard-code trong [src/pages/planning/RemainPoCo
 - **Role**: `ADMIN` (toàn quyền), `PC`, `PRO`, `USER`. Backend tính lại role từ dữ liệu HR mỗi lần đăng nhập.
 - **Chặn route** ở frontend bằng [ProtectedRoute](src/components/auth/ProtectedRoute.tsx) và [RoleRoute](src/components/auth/RoleRoute.tsx).
 - **Ẩn/hiện menu** theo `roles` khai báo trong [sidebarConfig.tsx](src/components/layout/sidebarConfig.tsx).
+- **Quản lý quyền không cần SQL**: *Admin › Phân quyền › Quản lý quyền* (cần `PERMISSION / V`, sửa cần `E`; ADMIN có sẵn). Tick quyền Feature × V/C/E/D/X cho từng role, thêm/xóa dòng gán role (Assign), tra quyền thực tế của 1 MSNV. Ghi thẳng `F2_ProductionControl_RolePerm` / `_Assign` (app PCW) qua API `backlog-be` `/api/production-control/admin/permissions`. Chạy lại `sql/f2_pc_permission_seed.sql` ở BE sẽ **xóa** mọi quyền thêm qua màn này.
 
 > Phân quyền ở frontend chỉ để điều hướng giao diện. Mọi kiểm tra quyền thật phải nằm ở backend.
 
@@ -683,6 +690,23 @@ node scripts/machine-locator/merge-review.mjs [json] [csv]
 ```
 
 Đặt file PDF đầu vào ở `scripts/machine-locator/input/` (thư mục này đã được gitignore). Giải thích từng tham số nằm ở docstring đầu mỗi script.
+
+## Script ảnh slide PC Training
+
+Ảnh minh họa của trang PC Training là slide gốc của `docs/Tài liệu đào tạo - KVH PC Final.pptx`. Khi tài liệu đổi thì xuất lại:
+
+```bash
+pip install pillow                 # 1 lần
+npm run export:pc-slides           # tự tìm docs/*KVH PC Final.pptx
+# hoặc chỉ định file:
+powershell -NoProfile -File scripts/pc-training/export-slides.ps1 -Pptx "D:\path\to\file.pptx"
+```
+
+- Cần **Microsoft PowerPoint** trên máy: script mở file chỉ đọc qua COM và dùng `Slide.Export` (không chụp màn hình), rồi [convert_slides.py](scripts/pc-training/convert_slides.py) đổi sang WebP.
+- Chỉ xuất các slide có trong [pcSlideImages.ts](src/data/training/pcSlideImages.ts) (dòng `slide: N`). Mỗi slide ra 2 file trong `public/training/pc/`: `slide-NN.webp` (1280px) và `slide-NN-thumb.webp` (400px). File của slide đã bỏ khỏi danh sách bị xóa.
+- **Thêm / bớt / đổi thứ tự slide trong PPT**: sửa số slide + chú thích trong `pcSlideImages.ts` trước, rồi mới chạy lệnh. Số slide vượt quá số slide của file thì script báo lỗi.
+- Slide có ảnh chụp email / màn hình hệ thống (tên, email nhân viên, mã khách, số đơn) → chỉ dùng cho web nội bộ.
+- PowerShell chặn chạy script (*running scripts is disabled*) thì hỏi IT về Execution Policy.
 
 ## Build & triển khai
 

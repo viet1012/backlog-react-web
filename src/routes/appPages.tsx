@@ -80,6 +80,10 @@ export const PERM = {
   GENERAL: 'GENERAL',
   UTILITY: 'UTILITY',
   PDF2CAD: 'PDF2CAD',
+  /** Tab TÀI LIỆU (PC Training…): chỉ role PC + ADMIN */
+  PC_DOCUMENT: 'PC_DOCUMENT',
+  /** Setting › Admin › Phân quyền › Quản lý quyền (V xem, E sửa) – chỉ ADMIN */
+  PERMISSION: 'PERMISSION',
 } as const
 
 export const ACTION = {
@@ -121,16 +125,6 @@ export const appPages: AppPage[] = [
   // =====================================================
   // PRODUCTION
   // =====================================================
-  {
-    path: '/pc-training',
-    label: 'pcTraining',
-    element: ({ mode, onToggleMode }) => <PcTrainingPage mode={mode} onToggleMode={onToggleMode} />,
-    perm: GENERAL_VIEW,
-    group: 'production',
-    icon: <SchoolOutlined />,
-    status: 'ready',
-    disabled: true,
-  },
   {
     path: '/sph',
     label: 'sph',
@@ -329,6 +323,20 @@ export const appPages: AppPage[] = [
     perm: GENERAL_VIEW,
     group: 'monitoring',
     icon: <MonitorHeartOutlined />,
+    status: 'ready',
+    action: 'view',
+  },
+
+  // =====================================================
+  // TÀI LIỆU (chỉ PC + ADMIN)
+  // =====================================================
+  {
+    path: '/pc-training',
+    label: 'pcTraining',
+    element: ({ mode, onToggleMode }) => <PcTrainingPage mode={mode} onToggleMode={onToggleMode} />,
+    perm: [PERM.PC_DOCUMENT, ACTION.VIEW],
+    group: 'documents',
+    icon: <SchoolOutlined />,
     status: 'ready',
     action: 'view',
   },

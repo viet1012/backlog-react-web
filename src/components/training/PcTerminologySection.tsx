@@ -17,7 +17,7 @@ export function PcTerminologySection() {
   }, [search])
 
   return (
-    <PcTrainingSection id="terminology" number="07" title="Key Terminology" description="Tra cứu nhanh các thuật ngữ xuất hiện trong tài liệu đào tạo.">
+    <PcTrainingSection id="terminology" number="08" title="Key Terminology" description="Tra cứu nhanh các thuật ngữ xuất hiện trong tài liệu đào tạo.">
       <TextField
         value={search}
         onChange={(event) => setSearch(event.target.value)}
@@ -31,15 +31,15 @@ export function PcTerminologySection() {
         {filteredTerms.map((item) => (
           <GlassPanel key={item.term} sx={{ p: 1.25 }}>
             <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', justifyContent: 'space-between' }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 900 }}>{item.term}</Typography>
+              <Typography sx={{ fontSize: 14.5, fontWeight: 900 }}>{item.term}</Typography>
               <Chip label={item.category} size="small" variant="outlined" />
             </Box>
-            {item.name && <Typography color="primary.main" sx={{ mt: 0.35, fontSize: 10.5, fontWeight: 700 }}>{item.name}</Typography>}
-            <Typography color="text.secondary" sx={{ mt: 0.55, fontSize: 11.5, lineHeight: 1.5 }}>{item.definition}</Typography>
+            {item.name && <Typography color="primary.main" sx={{ mt: 0.35, fontSize: 11.5, fontWeight: 700 }}>{item.name}</Typography>}
+            <Typography color="text.secondary" sx={{ mt: 0.55, fontSize: 13, lineHeight: 1.5 }}>{item.definition}</Typography>
           </GlassPanel>
         ))}
       </Box>
-      {filteredTerms.length === 0 && <Typography color="text.secondary" sx={{ py: 3, textAlign: 'center', fontSize: 12 }}>Không tìm thấy thuật ngữ phù hợp.</Typography>}
+      {filteredTerms.length === 0 && <Typography color="text.secondary" sx={{ py: 3, textAlign: 'center', fontSize: 13.5 }}>Không tìm thấy thuật ngữ phù hợp.</Typography>}
     </PcTrainingSection>
   )
 }

@@ -247,3 +247,88 @@ export interface OrderFlowNode {
   label: string
   caption: string
 }
+
+export interface PcAgreementType {
+  id: 'nocom' | 'returned-goods' | 'credit-note' | 'sample-goods'
+  name: string
+  purpose: string
+  requiresDisposalCertificate: boolean
+  notes: string[]
+}
+
+export interface PcAgreementStep {
+  step: number
+  title: string
+  condition?: string
+  tool?: string
+  actions: string[]
+  tips?: string[]
+  warnings?: string[]
+}
+
+export interface PcAgreementTraining {
+  overview: string
+  types: PcAgreementType[]
+  workflow: PcAgreementStep[]
+  namingExample: string
+  importantRules: string[]
+  sourceSlides?: string
+}
+
+export interface PcMasterIntakeStep {
+  step: number
+  title: string
+  owner: 'PC' | 'TE'
+  actions: string[]
+  checks?: string[]
+}
+
+export interface PcMasterRegistrationMode {
+  id: 'manufa' | 'it-file'
+  title: string
+  description: string
+  steps: string[]
+  notes?: string[]
+}
+
+export interface PcMasterWorksheet {
+  id: string
+  name: string
+  purpose: string
+  fields: PcCheckDataField[]
+  example?: string
+}
+
+export interface PcMasterTraining {
+  overview: string
+  intake: PcMasterIntakeStep[]
+  registrationModes: PcMasterRegistrationMode[]
+  worksheets: PcMasterWorksheet[]
+  revise: { description: string; notes: string[] }
+  importantRules: string[]
+  todoSourceConfirmation: string[]
+  sourceSlides?: string
+}
+
+export interface PcCodePrefix {
+  prefix: string
+  meaning: string
+  category: 'Đơn hàng' | 'Vật liệu / sản phẩm' | 'Quy trình'
+  example?: string
+}
+
+export interface PcReferenceRow {
+  key: string
+  value: string
+  note?: string
+}
+
+export interface PcSelfCheckQuestion {
+  id: string
+  moduleId: string
+  question: string
+  options: string[]
+  answerIndex: number
+  explanation: string
+  sourceSlides: string
+}

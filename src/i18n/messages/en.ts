@@ -100,6 +100,7 @@ export const en = {
             planning: 'PLANNING',
             management: 'MANAGEMENT',
             monitoring: 'MONITORING',
+            documents: 'TÀI LIỆU',
             setting: 'SETTING',
         },
         pcTraining: 'PC Training',

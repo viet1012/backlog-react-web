@@ -276,6 +276,7 @@ export function LeftSidebar({ onToggleMode, onWidthChange }: LeftSidebarProps) {
     planning: true,
     management: true,
     monitoring: true,
+    documents: true,
     setting: true,
     [UPCOMING]: false,
   })

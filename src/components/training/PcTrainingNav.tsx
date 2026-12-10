@@ -5,11 +5,15 @@ import { useEffect, useState, type RefObject } from 'react'
 const trainingNavItems = [
   { id: 'overview', label: 'Overview' },
   { id: 'order-flow', label: 'Flow' },
+  { id: 'basic-terms', label: 'Basics' },
   { id: 'systems', label: 'Systems' },
   { id: 'roadmap', label: 'Roadmap' },
   { id: 'modules', label: 'Modules' },
+  { id: 'quick-reference', label: 'Quick ref' },
   { id: 'terminology', label: 'Terms' },
+  { id: 'self-check', label: 'Self-check' },
   { id: 'warnings', label: 'Notes' },
+  { id: 'resources', label: 'Resources' },
 ] as const
 
 interface Props {
@@ -69,7 +73,7 @@ export function PcTrainingNav({ scrollRef, activeId, onActiveIdChange, onNavigat
               size="small"
               aria-current={activeId === item.id ? 'location' : undefined}
               onClick={() => onNavigate(item.id)}
-              sx={{ minHeight: 28, px: 1.2, fontSize: 11, color: activeId === item.id ? 'primary.main' : 'text.secondary', bgcolor: activeId === item.id ? 'action.selected' : 'transparent' }}
+              sx={{ minHeight: 28, px: 1.2, fontSize: 12.5, color: activeId === item.id ? 'primary.main' : 'text.secondary', bgcolor: activeId === item.id ? 'action.selected' : 'transparent' }}
             >
               {item.label}
             </Button>
