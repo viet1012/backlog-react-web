@@ -138,6 +138,50 @@ export async function login(
 }
 
 // =========================================================
+// SSO từ IT PRO Dashboard: mở link kèm ?sso_ticket=… (1 lần, 60s)
+// -> đổi lấy token của backlog-be (session riêng) rồi chạy như đã đăng nhập.
+// Gọi trước khi render để AuthProvider thấy token ngay.
+// Ticket hỏng / hết hạn -> giữ nguyên phiên cũ (nếu có), không thì về /login như thường.
+// =========================================================
+
+export const SSO_PARAM = 'sso_ticket'
+
+export async function consumeSsoTicketFromUrl(): Promise<void> {
+  const url = new URL(window.location.href)
+  const ticket = url.searchParams.get(SSO_PARAM)
+  if (!ticket) return
+
+  // Bỏ ticket khỏi thanh địa chỉ / lịch sử ngay (dù đổi được hay không)
+  url.searchParams.delete(SSO_PARAM)
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+
+  let response: LoginResponse
+  try {
+    response = await postAuth<LoginResponse>('sso/exchange', { ticket })
+  } catch {
+    return
+  }
+  if (typeof response.token !== 'string' || !response.token) return
+
+  // Đang có phiên khác (có thể của người khác trên cùng máy) -> hủy phiên cũ, xóa dữ liệu đã tải
+  const oldToken = getToken()
+  if (oldToken && oldToken !== response.token) {
+    fetch(`${AUTH_API_URL}/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${oldToken}` },
+      keepalive: true,
+    }).catch(() => {
+      // token cũ tự hết hạn
+    })
+    clearQueryCache()
+    setCurrentUser(null)
+  }
+
+  // Ghi nhớ như dashboard (dashboard cũng lưu phiên ở localStorage)
+  saveToken(response.token, true)
+}
+
+// =========================================================
 // REGISTER
 // =========================================================
 

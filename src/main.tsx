@@ -7,7 +7,7 @@ import './index.css'
 import App from './App.tsx'
 import { I18nProvider } from './i18n/I18nProvider'
 import { preloadRoute } from './pages/lazyPages'
-import { getDefaultAuthRoute } from './services/authService'
+import { consumeSsoTicketFromUrl, getDefaultAuthRoute, SSO_PARAM } from './services/authService'
 import { startWebVitals } from './utils/webVitals'
 
 // Đo hiệu năng: chỉ khi dev hoặc ?vitals=1 (xem utils/webVitals.ts); tắt thì không làm gì
@@ -35,10 +35,19 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload()
 })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <I18nProvider>
-      <App />
-    </I18nProvider>
-  </StrictMode>,
-)
+function render() {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    </StrictMode>,
+  )
+}
+
+// Mở từ IT PRO Dashboard (?sso_ticket=…): đổi ticket lấy token trước, rồi mới render
+if (new URLSearchParams(window.location.search).has(SSO_PARAM)) {
+  consumeSsoTicketFromUrl().finally(render)
+} else {
+  render()
+}
