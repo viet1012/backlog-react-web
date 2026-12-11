@@ -931,7 +931,7 @@ export const en = {
         title: 'Cost monitoring',
         subtitle: 'OT, T&SL, RM by division · Unit: K$',
         month: 'Month',
-        plTgtBy: 'PL TGT by',
+        plTgtBy: 'PL Simu by',
         latestAuto: 'Latest (auto)',
         latestWeek: (week: number) => `Latest (Week ${week})`,
         usingWeek: (week: number) => `Using Week ${week}`,
@@ -951,11 +951,11 @@ export const en = {
         // cảnh báo theo forecast.status của BE
         forecastBase: {
             PL: 'based on PL',
-            Fluct: 'based on remaining Fluct',
+            Fluct: 'based on remaining FC+Inven',
         },
         forecastWarn: {
-            willExceed: (over: string, base: string) => `Forecast to exceed Fluct by +${over} K$ (${base})`,
-            over: (pct: string) => `Already over Fluct (Actual ${pct}% of Fluct)`,
+            willExceed: (over: string, base: string) => `Forecast to exceed FC+Inven by +${over} K$ (${base})`,
+            over: (pct: string) => `Already over FC+Inven (Actual ${pct}% of FC+Inven)`,
         },
         monthsLoadFailed: 'Unable to load Cost Monitoring months',
         linkMonthMissing: (requested: string, shown: string) => `Month ${requested} in the link has no data. Showing ${shown}.`,
@@ -1031,13 +1031,13 @@ export const en = {
             backHint: 'Back to the 9-chart grid (Esc)',
             frames: 'Frame',
             keysHint: 'switch frame',
-            pctMeaning: '% = month-end forecast vs Fluct',
+            pctMeaning: '% = month-end forecast vs FC+Inven',
             noData: 'No data',
             viewing: 'Viewing',
             spent: 'Spent (Act MTD)',
-            ofFluct: 'of Fluct',
+            ofFluct: 'of FC+Inven',
             forecastPl: 'Month-end by PL',
-            forecastFluct: 'Month-end by remaining Fluct',
+            forecastFluct: 'Month-end by remaining FC+Inven',
             forecastMain: 'Month-end',
             forecastPace: 'At current pace',
             reference: 'reference',
@@ -1046,29 +1046,29 @@ export const en = {
             clearDay: 'Clear day',
         },
         kpi: {
-            fc: 'FC TGT',
-            fluct: 'Fluct TGT',
+            fc: 'FC',
+            fluct: 'FC+Inven',
             actMtd: 'Act MTD',
             estimateEom: 'Estimate (EOM)',
-            ratioToFluct: '% vs Fluct',
+            ratioToFluct: '% vs FC+Inven',
             ratio: (value: string) => `Ratio ${value}`,
         },
         forecast: {
             title: 'Month-end forecast',
             status: {
-                OVER: 'Already over Fluct',
-                WILL_EXCEED: 'Forecast: over Fluct',
-                WITHIN: 'Forecast: within Fluct',
+                OVER: 'Already over FC+Inven',
+                WILL_EXCEED: 'Forecast: over FC+Inven',
+                WITHIN: 'Forecast: within FC+Inven',
                 NO_DATA: 'Forecast: n/a',
             },
             mainPl: 'Forecast based on PL (Estimate)',
-            mainFluct: 'Forecast based on remaining Fluct (no PL)',
+            mainFluct: 'Forecast based on remaining FC+Inven (no PL Simu)',
             main: 'Main forecast',
             pace: 'Forecast at current spending rate',
             paceNote: 'reference only',
-            overBy: (value: string) => `+${value} K$ over Fluct`,
+            overBy: (value: string) => `+${value} K$ over FC+Inven`,
             underBy: (value: string) => `${value} K$ headroom`,
-            pctOfFluct: (value: string) => `${value} of Fluct`,
+            pctOfFluct: (value: string) => `${value} of FC+Inven`,
             monthClosed: 'Month ended – no forecast.',
             none: 'No forecast',
         },
@@ -1077,11 +1077,14 @@ export const en = {
             title: 'By day',
             daily: 'Daily spend',
             cumulative: 'Cumulative',
-            fc: 'FC TGT',
-            fluct: 'Fluct TGT',
+            fc: 'FC',
+            fluct: 'FC+Inven',
             leftAxis: 'left axis',
             rightAxis: 'right axis',
             hint: 'Click a bar to filter transactions',
+            dayTarget: 'Daily target',
+            overTarget: 'Over daily target',
+            underTarget: 'Within target',
         },
         daily: {
             title: 'Daily table',
@@ -1090,8 +1093,8 @@ export const en = {
             amount: 'Daily spend',
             cumulative: 'Cumulative',
             ratio: 'Ratio',
-            ratioHint: 'Sale&Inven ratio of the division that day (Fluct = FC × (1 + Ratio))',
-            fluct: 'Fluct',
+            ratioHint: 'Sale&Inven ratio of the division that day (FC+Inven = FC × (1 + Ratio))',
+            fluct: 'FC+Inven',
             diff: 'Variance',
             abnormal: 'Unusually high spend',
             empty: 'No daily data',
@@ -1169,7 +1172,7 @@ export const en = {
                 suggestions: [
                     'Is cost over target this month?',
                     'Which item is the most over budget?',
-                    'Compare actual with PL TGT',
+                    'Compare actual with PL Simu',
                     'Explain T&SL to me',
                 ] as string[],
             },
@@ -1250,7 +1253,7 @@ export const en = {
             steps: {
                 month: {
                     title: 'Pick a month',
-                    body: 'Choose the month at the top right. Leave "PL TGT by" at "Latest (auto)".',
+                    body: 'Choose the month at the top right. Leave "PL Simu by" at "Latest (auto)".',
                 },
                 badge: {
                     title: 'Check the badge color',
@@ -1272,7 +1275,7 @@ export const en = {
             annotations: [
                 {
                     title: 'Stats row',
-                    body: 'The key numbers of the chart: FC, PL, Actual, Estimate, Fluct. The colored dot next to each matches its line on the chart.',
+                    body: 'The key numbers of the chart: FC, PL Simu, Actual, Estimate, FC+Inven. The colored dot next to each matches its line on the chart.',
                 },
                 {
                     title: 'Status badge',
@@ -1288,7 +1291,7 @@ export const en = {
                 },
                 {
                     title: 'Value tags on the right',
-                    body: 'Values of the horizontal lines (FC, PL, Fluct), in the same color as each line, so you do not have to trace the Y axis.',
+                    body: 'Values of the horizontal lines (FC, PL Simu, FC+Inven), in the same color as each line, so you do not have to trace the Y axis.',
                 },
             ],
             quickRead: {
@@ -1319,11 +1322,11 @@ export const en = {
             },
             terms: {
                 fcTgt: {
-                    term: 'FC TGT (Forecast)',
+                    term: 'FC (Forecast)',
                     meaning: 'The cost forecast for the month, updated as things actually happen. It is the main reference for evaluation.',
                 },
                 plTgt: {
-                    term: 'PL TGT (Plan)',
+                    term: 'PL Simu (Plan)',
                     meaning: 'The most recently recalculated plan (latest Simulation).',
                 },
                 actMtd: {
@@ -1335,7 +1338,7 @@ export const en = {
                     meaning: 'Month-end projection = current Actual + the remaining part of the plan.',
                 },
                 fluctTgt: {
-                    term: 'Fluctuating TGT',
+                    term: 'FC+Inven',
                     meaning: 'A target that flexes with output: FC × (1 + sales & inventory variance vs. forecast). Producing more allows spending more.',
                 },
                 bp: { term: 'BP (Budget Plan)', meaning: 'The original budget set at the start of the year.' },
@@ -1358,16 +1361,16 @@ export const en = {
         // 1-sentence tooltips for the legend / chips / badge / header dropdown
         hints: {
             series: {
-                fcTgt: 'FC TGT – the cost forecast for the month, the main reference for evaluation.',
-                plTgt: 'PL TGT – the most recently recalculated plan (latest Simulation).',
+                fcTgt: 'FC – the cost forecast for the month, the main reference for evaluation.',
+                plTgt: 'PL Simu – the most recently recalculated plan (latest Simulation).',
                 actMtd: 'Actual – cost actually incurred, accumulated since the start of the month.',
                 estMtd: 'Estimate – month-end projection = current Actual + the remaining part of the plan.',
-                fluctTgt: 'Fluctuating TGT – a target that flexes with output (sales & inventory).',
+                fluctTgt: 'FC+Inven – a target that flexes with output (sales & inventory).',
             },
-            simuWeek: 'Choose which weekly plan (Simulation) is used as the PL TGT line. By default the latest week with data is used.',
-            badge: 'Compares the final value (Estimate, otherwise Actual) with the target (Fluctuating, otherwise FC): ≤100% OK · 100–105% Watch · >105% Over.',
+            simuWeek: 'Choose which weekly plan (Simulation) is used as the PL Simu line. By default the latest week with data is used.',
+            badge: 'Compares the final value (Estimate, otherwise Actual) with the target (FC+Inven, otherwise FC): ≤100% OK · 100–105% Watch · >105% Over.',
             noActual: 'There is no Actual data for this month yet, so it cannot be evaluated; only the target and plan are shown.',
-            pace: (used: number, elapsed: number) => `Used ${used}% of Fluct, ${elapsed}% of the month has passed`,
+            pace: (used: number, elapsed: number) => `Used ${used}% of FC+Inven, ${elapsed}% of the month has passed`,
         },
 
         example: {
@@ -1383,7 +1386,7 @@ export const en = {
                 { text: 'In week 2 you recalculate again', amount: '6.2', term: 'PL (Simu)' },
                 { text: 'By day 10 you have spent', amount: '2.5', term: 'Actual' },
                 { text: 'At this pace, by month-end: 2.5 + 6.2 × 20/30 ≈', amount: '6.63', term: 'Estimate' },
-                { text: '10% more people at home → fair target 6 × 1.1 =', amount: '6.6', term: 'Fluctuating TGT' },
+                { text: '10% more people at home → fair target 6 × 1.1 =', amount: '6.6', term: 'FC+Inven' },
             ],
             chartTitle: 'Applying it to a chart',
             chartBody: 'How to read a T&SL chart: "Estimate 191 > FC 183 → the badge shows Watch 104% → check the red line (if any) to see whether higher output is the reason."',
@@ -1424,7 +1427,7 @@ export const en = {
             plMtd: {
                 title: 'PL MTD (plan up to today)',
                 meaning: 'The cost that should have been spent by today if everything went according to plan.',
-                formula: 'PL MTD = PL TGT × (days elapsed / days in month)',
+                formula: 'PL MTD = PL Simu × (days elapsed / days in month)',
             },
             diff: {
                 title: 'Difference vs. plan',
@@ -1437,15 +1440,15 @@ export const en = {
                 title: 'Month-end Estimate',
                 meaning: 'How much will be spent by month-end if the remaining days go according to plan.',
                 meaningEnded: 'The month is over, so there is no projection – the final value is the Actual.',
-                formula: 'Estimate = Actual + PL TGT × (days remaining / days in month)',
-                tip: (est: string, pl: number, diff: string) => `Tip: Estimate − PL TGT = Actual − PL MTD → ${est} − ${pl} = ${diff}`,
+                formula: 'Estimate = Actual + PL Simu × (days remaining / days in month)',
+                tip: (est: string, pl: number, diff: string) => `Tip: Estimate − PL Simu = Actual − PL MTD → ${est} − ${pl} = ${diff}`,
                 endedNote: '(= month-end Actual)',
             },
             fluct: {
-                title: 'Fluctuating TGT',
+                title: 'FC+Inven',
                 meaning: 'The target is loosened or tightened according to actual output vs. forecast.',
                 formula: [
-                    'Fluct = FC × (1 + Ratio)',
+                    'FC+Inven = FC × (1 + Ratio)',
                     'Ratio = (sales variance + inventory variance) / forecast sales for the month',
                 ],
             },
@@ -1455,7 +1458,7 @@ export const en = {
                 formula: [
                     '% = Final value / Target',
                     'Final value = Estimate if the month is not over, Actual if it is',
-                    'Target = Fluct if available, otherwise FC',
+                    'Target = FC+Inven if available, otherwise FC',
                 ],
                 note: '(≤100% OK, 100–105% Watch, >105% Over)',
             },
@@ -1467,7 +1470,7 @@ export const en = {
                 a: 'Actual OT is loaded from the OT Excel file by an admin ("Load OT" button). Months not loaded yet show "No actual yet" with only the target and plan. OT has no transaction details – the detail panel shows KPI and the daily chart only.',
             },
             {
-                q: 'Why is there no red line (Fluctuating TGT) yet?',
+                q: 'Why is there no red line (FC+Inven) yet?',
                 a: 'It needs daily sales & inventory data, which is being prepared.',
             },
             {
@@ -1480,7 +1483,7 @@ export const en = {
             },
             {
                 q: 'How is the badge calculated?',
-                a: 'It compares the final value (Estimate if the month is not over, Actual if it is) with the target (Fluctuating if available, otherwise FC).',
+                a: 'It compares the final value (Estimate if the month is not over, Actual if it is) with the target (FC+Inven if available, otherwise FC).',
             },
             {
                 q: 'The numbers differ from the Excel file?',

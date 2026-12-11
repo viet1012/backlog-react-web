@@ -170,7 +170,7 @@ function BudgetBar({ budget, unit, tone }: { budget: NonNullable<AssistantCard['
           {restWithin > 0 && <Box sx={{ width: pct(restWithin), background: stripes(blue) }} />}
           {restOver > 0 && <Box sx={{ width: pct(restOver), background: stripes(red) }} />}
         </Box>
-        {fluct != null && marker(fluct, tone(COLORS.fluct), `Fluct ${k1(fluct)}`, true)}
+        {fluct != null && marker(fluct, tone(COLORS.fluct), `FC+Inven ${k1(fluct)}`, true)}
         {fc != null && marker(fc, tone(COLORS.fc), `FC ${k1(fc)}`, false, true)}
       </Box>
 

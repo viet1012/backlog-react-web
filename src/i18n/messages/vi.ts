@@ -828,7 +828,7 @@ export const vi: Messages = {
         title: 'Theo dõi chi phí',
         subtitle: 'OT, T&SL, RM theo xưởng · Đơn vị: K$',
         month: 'Tháng',
-        plTgtBy: 'PL TGT theo',
+        plTgtBy: 'PL Simu theo',
         latestAuto: 'Mới nhất (tự động)',
         latestWeek: (week) => `Mới nhất (Tuần ${week})`,
         usingWeek: (week) => `Đang dùng Tuần ${week}`,
@@ -847,11 +847,11 @@ export const vi: Messages = {
         },
         forecastBase: {
             PL: 'theo PL',
-            Fluct: 'theo Fluct còn lại',
+            Fluct: 'theo FC+Inven còn lại',
         },
         forecastWarn: {
-            willExceed: (over, base) => `Dự báo vượt Fluct +${over} K$ (${base})`,
-            over: (pct) => `Đã vượt Fluct (Actual ${pct}% Fluct)`,
+            willExceed: (over, base) => `Dự báo vượt FC+Inven +${over} K$ (${base})`,
+            over: (pct) => `Đã vượt FC+Inven (Actual ${pct}% FC+Inven)`,
         },
         monthsLoadFailed: 'Không tải được danh sách tháng Cost Monitoring',
         linkMonthMissing: (requested: string, shown: string) => `Tháng ${requested} trong link không có dữ liệu, đang xem tháng ${shown}.`,
@@ -926,13 +926,13 @@ export const vi: Messages = {
             backHint: 'Quay lại lưới 9 chart (Esc)',
             frames: 'Chọn khung',
             keysHint: 'đổi khung',
-            pctMeaning: '% = Dự báo cuối tháng so với Fluct',
+            pctMeaning: '% = Dự báo cuối tháng so với FC+Inven',
             noData: 'Chưa có',
             viewing: 'Đang xem',
             spent: 'Đã chi (Act MTD)',
-            ofFluct: 'của Fluct',
+            ofFluct: 'của FC+Inven',
             forecastPl: 'Cuối tháng theo PL',
-            forecastFluct: 'Cuối tháng theo Fluct còn lại',
+            forecastFluct: 'Cuối tháng theo FC+Inven còn lại',
             forecastMain: 'Cuối tháng',
             forecastPace: 'Theo tốc độ chi',
             reference: 'tham khảo',
@@ -941,29 +941,29 @@ export const vi: Messages = {
             clearDay: 'Bỏ chọn ngày',
         },
         kpi: {
-            fc: 'FC TGT',
-            fluct: 'Fluct TGT',
+            fc: 'FC',
+            fluct: 'FC+Inven',
             actMtd: 'Act MTD',
             estimateEom: 'Estimate cuối tháng',
-            ratioToFluct: '% so Fluct',
+            ratioToFluct: '% so FC+Inven',
             ratio: (value) => `Ratio ${value}`,
         },
         forecast: {
             title: 'Dự báo cuối tháng',
             status: {
-                OVER: 'Đã vượt Fluct',
-                WILL_EXCEED: 'Dự báo vượt Fluct',
-                WITHIN: 'Dự báo trong Fluct',
+                OVER: 'Đã vượt FC+Inven',
+                WILL_EXCEED: 'Dự báo vượt FC+Inven',
+                WITHIN: 'Dự báo trong FC+Inven',
                 NO_DATA: 'Chưa đủ dữ liệu dự báo',
             },
             mainPl: 'Dự báo theo PL (Estimate)',
-            mainFluct: 'Dự báo theo Fluct còn lại (chưa có PL)',
+            mainFluct: 'Dự báo theo FC+Inven còn lại (chưa có PL Simu)',
             main: 'Dự báo chính',
             pace: 'Dự báo theo tốc độ chi hiện tại',
             paceNote: 'chỉ tham khảo',
-            overBy: (value) => `Vượt Fluct +${value} K$`,
+            overBy: (value) => `Vượt FC+Inven +${value} K$`,
             underBy: (value) => `Còn dư ${value} K$`,
-            pctOfFluct: (value) => `${value} Fluct`,
+            pctOfFluct: (value) => `${value} FC+Inven`,
             monthClosed: 'Tháng đã kết thúc – không còn dự báo.',
             none: 'Chưa có dự báo',
         },
@@ -972,11 +972,14 @@ export const vi: Messages = {
             title: 'Theo ngày',
             daily: 'Chi trong ngày',
             cumulative: 'Lũy kế',
-            fc: 'FC TGT',
-            fluct: 'Fluct TGT',
+            fc: 'FC',
+            fluct: 'FC+Inven',
             leftAxis: 'trục trái',
             rightAxis: 'trục phải',
             hint: 'Bấm cột để lọc giao dịch',
+            dayTarget: 'Target ngày',
+            overTarget: 'Vượt target ngày',
+            underTarget: 'Trong target',
         },
         daily: {
             title: 'Bảng theo ngày',
@@ -985,8 +988,8 @@ export const vi: Messages = {
             amount: 'Chi trong ngày',
             cumulative: 'Lũy kế',
             ratio: 'Ratio',
-            ratioHint: 'Ratio Sale&Inven của bộ phận ngày đó (Fluct = FC × (1 + Ratio))',
-            fluct: 'Fluct',
+            ratioHint: 'Ratio Sale&Inven của bộ phận ngày đó (FC+Inven = FC × (1 + Ratio))',
+            fluct: 'FC+Inven',
             diff: 'Chênh lệch',
             abnormal: 'Chi cao bất thường',
             empty: 'Chưa có dữ liệu theo ngày',
@@ -1063,7 +1066,7 @@ export const vi: Messages = {
                 suggestions: [
                     'Tháng này chi phí có vượt target không?',
                     'Hạng mục nào đang vượt nhiều nhất?',
-                    'So sánh actual với PL TGT',
+                    'So sánh actual với PL Simu',
                     'Giải thích T&SL giúp tôi',
                 ],
             },
@@ -1142,7 +1145,7 @@ export const vi: Messages = {
             steps: {
                 month: {
                     title: 'Chọn tháng',
-                    body: 'Chọn tháng ở góc phải trên. "PL TGT theo" để mặc định "Mới nhất (tự động)".',
+                    body: 'Chọn tháng ở góc phải trên. "PL Simu theo" để mặc định "Mới nhất (tự động)".',
                 },
                 badge: {
                     title: 'Nhìn màu badge',
@@ -1164,7 +1167,7 @@ export const vi: Messages = {
             annotations: [
                 {
                     title: 'Hàng số liệu',
-                    body: 'Các con số chính của chart: FC, PL, Actual, Estimate, Fluct. Chấm màu bên cạnh khớp với màu đường trên chart.',
+                    body: 'Các con số chính của chart: FC, PL Simu, Actual, Estimate, FC+Inven. Chấm màu bên cạnh khớp với màu đường trên chart.',
                 },
                 {
                     title: 'Badge trạng thái',
@@ -1180,7 +1183,7 @@ export const vi: Messages = {
                 },
                 {
                     title: 'Tag giá trị bên phải',
-                    body: 'Giá trị của các đường ngang (FC, PL, Fluct), cùng màu với đường, để khỏi phải dò trục Y.',
+                    body: 'Giá trị của các đường ngang (FC, PL Simu, FC+Inven), cùng màu với đường, để khỏi phải dò trục Y.',
                 },
             ],
             quickRead: {
@@ -1211,11 +1214,11 @@ export const vi: Messages = {
             },
             terms: {
                 fcTgt: {
-                    term: 'FC TGT (Forecast)',
+                    term: 'FC (Forecast)',
                     meaning: 'Dự báo chi phí của tháng, cập nhật theo tình hình thực tế. Là mốc chính để đánh giá.',
                 },
                 plTgt: {
-                    term: 'PL TGT (Plan)',
+                    term: 'PL Simu (Plan)',
                     meaning: 'Kế hoạch đã tính lại gần nhất (bản Simulation mới nhất).',
                 },
                 actMtd: {
@@ -1227,7 +1230,7 @@ export const vi: Messages = {
                     meaning: 'Dự phóng cuối tháng = Actual hiện tại + phần kế hoạch còn lại.',
                 },
                 fluctTgt: {
-                    term: 'Fluctuating TGT',
+                    term: 'FC+Inven',
                     meaning: 'Target co giãn theo sản lượng: FC × (1 + mức chênh sales & tồn kho so với dự báo). Làm nhiều hàng hơn thì được phép tiêu nhiều hơn.',
                 },
                 bp: { term: 'BP (Budget Plan)', meaning: 'Ngân sách gốc lập từ đầu năm.' },
@@ -1249,16 +1252,16 @@ export const vi: Messages = {
 
         hints: {
             series: {
-                fcTgt: 'FC TGT – dự báo chi phí của tháng, mốc chính để đánh giá.',
-                plTgt: 'PL TGT – kế hoạch đã tính lại gần nhất (bản Simulation mới nhất).',
+                fcTgt: 'FC – dự báo chi phí của tháng, mốc chính để đánh giá.',
+                plTgt: 'PL Simu – kế hoạch đã tính lại gần nhất (bản Simulation mới nhất).',
                 actMtd: 'Actual – chi phí thực tế đã phát sinh, cộng dồn từ đầu tháng.',
                 estMtd: 'Estimate – dự phóng cuối tháng = Actual hiện tại + phần kế hoạch còn lại.',
-                fluctTgt: 'Fluctuating TGT – target co giãn theo sản lượng (sales & tồn kho).',
+                fluctTgt: 'FC+Inven – target co giãn theo sản lượng (sales & tồn kho).',
             },
-            simuWeek: 'Chọn bản kế hoạch (Simulation) theo tuần dùng làm đường PL TGT. Mặc định lấy tuần mới nhất có số liệu.',
-            badge: 'So giá trị cuối (Estimate, không có thì Actual) với target (Fluctuating, không có thì FC): ≤100% OK · 100–105% Theo dõi · >105% Vượt.',
+            simuWeek: 'Chọn bản kế hoạch (Simulation) theo tuần dùng làm đường PL Simu. Mặc định lấy tuần mới nhất có số liệu.',
+            badge: 'So giá trị cuối (Estimate, không có thì Actual) với target (FC+Inven, không có thì FC): ≤100% OK · 100–105% Theo dõi · >105% Vượt.',
             noActual: 'Tháng này chưa có số liệu Actual nên chưa đánh giá được; chỉ xem được target và kế hoạch.',
-            pace: (used, elapsed) => `Đã dùng ${used}% Fluct, đã qua ${elapsed}% thời gian tháng`,
+            pace: (used, elapsed) => `Đã dùng ${used}% FC+Inven, đã qua ${elapsed}% thời gian tháng`,
         },
 
         example: {
@@ -1274,7 +1277,7 @@ export const vi: Messages = {
                 { text: 'Tuần 2 tính lại còn', amount: '6,2', term: 'PL (Simu)' },
                 { text: 'Đến ngày 10 đã tiêu', amount: '2,5', term: 'Actual' },
                 { text: 'Cứ đà này cuối tháng: 2,5 + 6,2 × 20/30 ≈', amount: '6,63', term: 'Estimate' },
-                { text: 'Nhà đông người hơn 10% → target hợp lý 6 × 1,1 =', amount: '6,6', term: 'Fluctuating TGT' },
+                { text: 'Nhà đông người hơn 10% → target hợp lý 6 × 1,1 =', amount: '6,6', term: 'FC+Inven' },
             ],
             chartTitle: 'Áp vào chart',
             chartBody: 'Cách đọc 1 chart T&SL: "Estimate 191 > FC 183 → nhìn badge Theo dõi 104% → xem đường đỏ (nếu có) để biết có do sản lượng tăng không."',
@@ -1315,7 +1318,7 @@ export const vi: Messages = {
             plMtd: {
                 title: 'PL MTD (kế hoạch đến hôm nay)',
                 meaning: 'Phần chi phí lẽ ra đã tiêu tính đến hôm nay nếu đi đúng kế hoạch.',
-                formula: 'PL MTD = PL TGT × (số ngày đã qua / số ngày trong tháng)',
+                formula: 'PL MTD = PL Simu × (số ngày đã qua / số ngày trong tháng)',
             },
             diff: {
                 title: 'Chênh lệch so với kế hoạch',
@@ -1328,15 +1331,15 @@ export const vi: Messages = {
                 title: 'Estimate cuối tháng',
                 meaning: 'Nếu những ngày còn lại đi đúng kế hoạch thì cuối tháng sẽ tiêu bao nhiêu.',
                 meaningEnded: 'Tháng đã hết nên không còn dự phóng – giá trị cuối chính là Actual.',
-                formula: 'Estimate = Actual + PL TGT × (số ngày còn lại / số ngày trong tháng)',
-                tip: (est, pl, diff) => `Mẹo: Estimate − PL TGT = Actual − PL MTD → ${est} − ${pl} = ${diff}`,
+                formula: 'Estimate = Actual + PL Simu × (số ngày còn lại / số ngày trong tháng)',
+                tip: (est, pl, diff) => `Mẹo: Estimate − PL Simu = Actual − PL MTD → ${est} − ${pl} = ${diff}`,
                 endedNote: '(= Actual cuối tháng)',
             },
             fluct: {
-                title: 'Fluctuating TGT',
+                title: 'FC+Inven',
                 meaning: 'Target được nới hoặc siết theo sản lượng thực tế so với dự báo.',
                 formula: [
-                    'Fluct = FC × (1 + Ratio)',
+                    'FC+Inven = FC × (1 + Ratio)',
                     'Ratio = (chênh sales + chênh tồn kho) / Sales dự báo cả tháng',
                 ],
             },
@@ -1346,7 +1349,7 @@ export const vi: Messages = {
                 formula: [
                     '% = Giá trị cuối / Target',
                     'Giá trị cuối = Estimate nếu tháng chưa hết, Actual nếu đã hết',
-                    'Target = Fluct nếu có, không thì FC',
+                    'Target = FC+Inven nếu có, không thì FC',
                 ],
                 note: '(≤100% OK, 100–105% Theo dõi, >105% Vượt)',
             },
@@ -1358,7 +1361,7 @@ export const vi: Messages = {
                 a: 'Actual OT được admin nạp từ file Excel OT (nút "Nạp OT"). Tháng chưa nạp hiện "Chưa có actual", chỉ xem được target và kế hoạch. OT không có chi tiết giao dịch – panel chi tiết chỉ có KPI và biểu đồ theo ngày.',
             },
             {
-                q: 'Vì sao chưa có đường đỏ (Fluctuating TGT)?',
+                q: 'Vì sao chưa có đường đỏ (FC+Inven)?',
                 a: 'Cần dữ liệu doanh số & tồn kho theo ngày, đang chuẩn bị.',
             },
             {
@@ -1371,7 +1374,7 @@ export const vi: Messages = {
             },
             {
                 q: 'Badge tính thế nào?',
-                a: 'So giá trị cuối (Estimate nếu tháng chưa hết, Actual nếu đã hết) với target (Fluctuating nếu có, không thì FC).',
+                a: 'So giá trị cuối (Estimate nếu tháng chưa hết, Actual nếu đã hết) với target (FC+Inven nếu có, không thì FC).',
             },
             {
                 q: 'Số liệu khác file Excel?',

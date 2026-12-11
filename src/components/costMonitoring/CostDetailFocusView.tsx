@@ -595,6 +595,7 @@ export function CostDetailFocusView({
         <Box sx={{ flexShrink: 0 }}>
           <CostDetailDailyChart
             rows={data.daily}
+            month={data.month}
             fcTgt={data.kpi.fc}
             fluctTgt={data.kpi.fluct}
             abnormalDays={abnormalDays}

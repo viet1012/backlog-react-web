@@ -137,13 +137,13 @@ export const MASCOT_ROUTES: Record<string, MascotRouteConfig> = {
         suggestedQuestions: [
           'Tháng này chi phí có vượt target không?',
           'Hạng mục nào đang vượt nhiều nhất?',
-          'So sánh actual với PL TGT',
+          'So sánh actual với PL Simu',
           'Giải thích T&SL giúp tôi',
         ],
         idleLines: () => [
           { text: 'Cần mình giúp gì không?' },
           { text: 'Muốn xem chi phí tháng này vượt target chỗ nào không?', question: 'Tháng này chi phí vượt target ở hạng mục nào?' },
-          { text: 'Mình so sánh actual với PL TGT giúp bạn nhé?', question: 'So sánh actual với PL TGT' },
+          { text: 'Mình so sánh actual với PL Simu giúp bạn nhé?', question: 'So sánh actual với PL Simu' },
           { text: 'Nhớ check T&SL nhé! Cần mình giải thích không?', question: 'Giải thích T&SL giúp tôi' },
         ],
       },
@@ -157,13 +157,13 @@ export const MASCOT_ROUTES: Record<string, MascotRouteConfig> = {
         suggestedQuestions: [
           'Is this month over target?',
           'Which item is the most over target?',
-          'Compare actual with PL TGT',
+          'Compare actual with PL Simu',
           'Explain T&SL to me',
         ],
         idleLines: () => [
           { text: 'Need a hand with anything?' },
           { text: 'Want to see where this month is over target?', question: 'Which items are over target this month?' },
-          { text: 'Shall I compare actual with PL TGT for you?', question: 'Compare actual with PL TGT' },
+          { text: 'Shall I compare actual with PL Simu for you?', question: 'Compare actual with PL Simu' },
           { text: "Don't forget to check T&SL! Want an explanation?", question: 'Explain T&SL to me' },
         ],
       },

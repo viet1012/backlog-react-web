@@ -39,11 +39,11 @@ export function CostChartStats({ rows, chart, ratioDigits = 0 }: CostChartStatsP
 
   const chips: { key: CostSeriesKey; label: string; value: number | null }[] = [
     { key: 'fcTgt', label: 'FC', value: chart.fcTgt },
-    { key: 'plTgt', label: 'PL', value: chart.plTgt },
+    { key: 'plTgt', label: 'PL Simu', value: chart.plTgt },
     { key: 'actMtd', label: 'Act', value: chart.actMtdLatest },
     // estMtd tại ngày cuối tháng
     { key: 'estMtd', label: 'Est', value: monthEndValue(rows, 'estMtd') },
-    { key: 'fluctTgt', label: 'Fluct', value: lastValue(rows, 'fluctTgt') },
+    { key: 'fluctTgt', label: 'FC+Inven', value: lastValue(rows, 'fluctTgt') },
   ]
 
   const status = getCostStatus(chart, rows)
