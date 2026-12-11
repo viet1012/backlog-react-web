@@ -201,13 +201,20 @@ export function CostDetailDailyChart({
 
   const renderCumLabel = (props: { x?: unknown; y?: unknown; value?: unknown; index?: number }) => {
     if (props.index !== lastCumIndex || typeof props.value !== 'number') return null
+    // ngang bên phải điểm cuối (ô ngày kế tiếp còn trống → không dính cột / số của cột);
+    // ngày cuối tháng thì đặt bên trái, phía trên. Viền màu nền để tách khỏi line / cột.
+    const atMonthEnd = lastCumIndex === data.length - 1
     return (
       <text
-        x={Number(props.x) + 6}
-        y={Number(props.y) - 6}
+        x={Number(props.x) + (atMonthEnd ? -8 : 8)}
+        y={Number(props.y) + (atMonthEnd ? -8 : 4)}
+        textAnchor={atMonthEnd ? 'end' : 'start'}
         fontSize={10.5}
         fontWeight={800}
         fill={lineColor}
+        stroke={theme.palette.background.paper}
+        strokeWidth={3}
+        paintOrder="stroke"
         style={TABULAR_NUMS}
       >
         {formatNum(props.value)}
