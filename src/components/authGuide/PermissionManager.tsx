@@ -370,7 +370,7 @@ function RolePermMatrix({ data, canEdit, onChanged }: SectionProps) {
                             checked={actions.includes(a) || actions.includes('*')}
                             disabled={!canEdit || saving != null || actions.includes('*')}
                             onChange={() => void toggle(feature, a)}
-                            inputProps={{ 'aria-label': `${role} ${feature} ${a}` }}
+                            slotProps={{ input: { 'aria-label': `${role} ${feature} ${a}` } }}
                           />
                         )}
                       </TableCell>
