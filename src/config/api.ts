@@ -15,6 +15,11 @@ export const UTILITY_API_BASE_URL =
 export const PDF2CAD_API_BASE_URL =
   import.meta.env.VITE_PDF2CAD_API_BASE || `${API_BASE_URL.replace(/\/$/, '')}/api/pdf2cad`
 
+// IT PRO Dashboard (web_stack). Mở backlog mà chưa có phiên -> sang <DASHBOARD_URL>/sso.html
+// lấy ticket để tự đăng nhập (services/ssoRedirect.ts). Để trống = tắt.
+export const DASHBOARD_URL: string =
+  import.meta.env.VITE_DASHBOARD_URL || ''
+
 // Ảnh HSE: url = base + tên file
 export const HSE_IMAGE_BASE_URL =
   import.meta.env.VITE_HSE_IMAGE_BASE_URL || 'http://192.168.122.16:8002/images/'

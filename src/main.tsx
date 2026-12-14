@@ -7,7 +7,8 @@ import './index.css'
 import App from './App.tsx'
 import { I18nProvider } from './i18n/I18nProvider'
 import { preloadRoute } from './pages/lazyPages'
-import { consumeSsoTicketFromUrl, getDefaultAuthRoute, SSO_PARAM } from './services/authService'
+import { consumeSsoTicketFromUrl, getDefaultAuthRoute, hasToken, SSO_PARAM } from './services/authService'
+import { consumeSsoError, redirectToDashboardSso } from './services/ssoRedirect'
 import { startWebVitals } from './utils/webVitals'
 
 // Đo hiệu năng: chỉ khi dev hoặc ?vitals=1 (xem utils/webVitals.ts); tắt thì không làm gì
@@ -45,9 +46,15 @@ function render() {
   )
 }
 
-// Mở từ IT PRO Dashboard (?sso_ticket=…): đổi ticket lấy token trước, rồi mới render
-if (new URLSearchParams(window.location.search).has(SSO_PARAM)) {
-  consumeSsoTicketFromUrl().finally(render)
-} else {
+// Mở từ IT PRO Dashboard (?sso_ticket=…): đổi ticket lấy token trước, rồi mới render.
+// Không có token -> sang dashboard xin ticket (ssoRedirect.ts); dashboard trả ?sso_error -> login như thường.
+async function boot() {
+  consumeSsoError()
+  if (new URLSearchParams(window.location.search).has(SSO_PARAM)) {
+    await consumeSsoTicketFromUrl()
+  }
+  if (!hasToken() && redirectToDashboardSso()) return
   render()
 }
+
+void boot().catch(render)

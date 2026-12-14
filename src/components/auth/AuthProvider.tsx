@@ -27,6 +27,7 @@ import {
   subscribeAuth,
   type AuthUser,
 } from '../../services/authStore'
+import { redirectToDashboardSso, suppressDashboardSso } from '../../services/ssoRedirect'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authContext'
 
 /*
@@ -64,6 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error instanceof AuthApiError && error.status === 401) {
         handleUnauthorized()
+        // Token hỏng -> thử lấy phiên từ dashboard; đang chuyển trang thì giữ màn loading
+        if (redirectToDashboardSso()) return
         setStatus('ready')
         return
       }
@@ -96,6 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     requestRef.current++
+    // Không tự đăng nhập lại qua dashboard ngay sau khi người dùng chủ động đăng xuất
+    suppressDashboardSso()
     logout()
     setStatus('ready')
   }, [])
