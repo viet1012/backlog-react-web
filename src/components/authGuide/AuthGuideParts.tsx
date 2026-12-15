@@ -1,7 +1,9 @@
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
 import {
   Box,
+  ButtonBase,
   IconButton,
   Table,
   TableBody,
@@ -15,11 +17,14 @@ import {
   type Theme,
 } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import { useI18n } from '../../i18n/useI18n'
+import { CODE_COLORS, detectLang, tokenize, type CodeLang } from './codeHighlight'
 import { codeFontFamily } from '../machineLocator/machineLocatorColors'
 import { uiTokens } from '../../theme/uiTokens'
+import { useAuthGuideNav } from './authGuideNav'
+import { AUTH_GUIDE_SECTIONS, authSectionLabel, type AuthGuideSection } from './authGuideSections'
 
 // =========================================================
 // BLOCK: tiêu đề nhỏ + mô tả 1 dòng + nội dung
@@ -84,6 +89,42 @@ export function Card({ children, accent, sx }: CardProps) {
     >
       {children}
     </Box>
+  )
+}
+
+// =========================================================
+// LINK SANG TAB CON KHÁC
+// =========================================================
+
+export function SectionLink({ to, children }: { to: AuthGuideSection; children?: ReactNode }) {
+  const navigate = useAuthGuideNav()
+  const { language } = useI18n()
+  const item = AUTH_GUIDE_SECTIONS.find((s) => s.value === to)
+
+  return (
+    <ButtonBase
+      onClick={() => navigate(to)}
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.5,
+        px: 1,
+        py: 0.25,
+        borderRadius: 999,
+        border: 1,
+        borderColor: 'divider',
+        fontSize: 12.5,
+        fontWeight: 700,
+        color: 'primary.main',
+        verticalAlign: 'middle',
+        '& svg': { fontSize: 15 },
+        '&:hover': { borderColor: 'primary.main', bgcolor: 'action.hover' },
+      }}
+    >
+      {item?.icon}
+      {children ?? authSectionLabel(to, language)}
+      <ArrowForwardRoundedIcon />
+    </ButtonBase>
   )
 }
 
@@ -176,13 +217,17 @@ export function DocTable({ head, rows, widths, align }: DocTableProps) {
 interface CodeBlockProps {
   title: string
   code: string
+  /** Bỏ trống → đoán từ tiêu đề ("SQL · …", "Java · …", "FE · x.ts") rồi từ nội dung */
+  lang?: CodeLang
 }
 
-export function CodeBlock({ title, code }: CodeBlockProps) {
+export function CodeBlock({ title, code, lang }: CodeBlockProps) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const { language } = useI18n()
   const [copied, setCopied] = useState(false)
+  const colors = CODE_COLORS[dark ? 'dark' : 'light']
+  const tokens = useMemo(() => tokenize(code, lang ?? detectLang(title, code)), [code, lang, title])
   const copyLabel = language === 'en' ? 'Copy' : 'Sao chép'
   const copiedLabel = language === 'en' ? 'Copied' : 'Đã sao chép'
 
@@ -231,11 +276,14 @@ export function CodeBlock({ title, code }: CodeBlockProps) {
           fontFamily: codeFontFamily,
           fontSize: 12.5,
           lineHeight: 1.6,
-          color: 'text.primary',
-          bgcolor: dark ? alpha('#000000', 0.25) : alpha('#f6f8fa', 0.9),
+          color: colors.plain,
+          bgcolor: colors.bg,
+          tabSize: 4,
         }}
       >
-        {code}
+        {tokens.map((t, i) => (t.kind === 'plain'
+          ? t.text
+          : <span key={i} style={{ color: colors[t.kind] }}>{t.text}</span>))}
       </Box>
     </Box>
   )

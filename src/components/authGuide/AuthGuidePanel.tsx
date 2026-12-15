@@ -1,5 +1,17 @@
+import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined'
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
+import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined'
+import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined'
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
+import ExtensionOutlinedIcon from '@mui/icons-material/ExtensionOutlined'
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
+import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined'
+import KeyRoundedIcon from '@mui/icons-material/KeyRounded'
+import LoginRoundedIcon from '@mui/icons-material/LoginRounded'
+import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined'
+import MenuRoundedIcon from '@mui/icons-material/MenuRounded'
+import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined'
 import RemoveCircleOutlineRoundedIcon from '@mui/icons-material/RemoveCircleOutlineRounded'
 import {
   Alert,
@@ -10,11 +22,12 @@ import {
   Typography,
 } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useI18n } from '../../i18n/useI18n'
+import { ACTION, PERM } from '../../routes/appPages'
 import type { AuthUser } from '../../services/authService'
-import { useAuth } from '../auth/useAuth'
+import { useAuth, usePerm } from '../auth/useAuth'
 import { codeFontFamily } from '../machineLocator/machineLocatorColors'
 import {
   Block,
@@ -26,7 +39,15 @@ import {
 import { AssignReference, AssignSimulator } from './AssignSimulator'
 import { AuthFlowDiagram } from './AuthFlowDiagram'
 import { PermissionManager } from './PermissionManager'
-import type { AuthGuideSection } from './authGuideSections'
+import { SsoSessionGuide, SsoTrouble } from './SsoSessionGuide'
+import { AuthGuideNavContext, saveSsoView, useAuthGuideNav, type SsoView } from './authGuideNav'
+import {
+  AUTH_GUIDE_GROUPS,
+  authSectionLabel,
+  groupOfSection,
+  type AuthGuideGroup,
+  type AuthGuideSection,
+} from './authGuideSections'
 
 // Tab "Phân quyền" của trang Admin: tài liệu tĩnh (vi / en) + Quản lý quyền (gọi API, PermissionManager).
 
@@ -100,7 +121,8 @@ function Tables() {
       hint: en ? 'written by the system' : 'hệ thống tự ghi',
       color: 'warning',
       items: [
-        ['Session', `${PREFIX}Session`, en ? 'Login tokens (SHA-256 only, UTC)' : 'Token đăng nhập (chỉ lưu SHA-256, giờ UTC)'],
+        ['Session', `${PREFIX}Session`, en ? 'Login tokens (SHA-256 only, Vietnam time UTC+7)' : 'Token đăng nhập (chỉ lưu SHA-256, giờ VN UTC+7)'],
+        ['SsoTicket', `${PREFIX}SsoTicket`, en ? 'One-time SSO tickets from the dashboard (60 s)' : 'Ticket SSO dùng 1 lần từ dashboard (60 giây)'],
       ],
     },
     {
@@ -327,6 +349,21 @@ function NewScreen() {
 
 function Trouble() {
   const en = useEn()
+  return (
+    <>
+      <Block
+        title={en ? 'Login & permissions' : 'Đăng nhập & quyền'}
+        hint={en ? 'Errors inside backlog: CORS, 401, 403, missing menu.' : 'Lỗi trong backlog: CORS, 401, 403, thiếu menu.'}
+      >
+        <GeneralTrouble />
+      </Block>
+      <SsoTrouble />
+    </>
+  )
+}
+
+function GeneralTrouble() {
+  const en = useEn()
   const theme = useTheme()
 
   const items: { symptom: string; cause: ReactNode; fix: ReactNode; ok?: boolean }[] = [
@@ -474,27 +511,190 @@ function MyAccess() {
 }
 
 // =========================================================
+// TỔNG QUAN: mô hình 1 dòng + "Bạn muốn làm gì?" + quyền của bạn
+// =========================================================
+
+function useGroupColors(): Record<AuthGuideGroup, string> {
+  const theme = useTheme()
+  return {
+    overview: theme.palette.primary.main,
+    admin: theme.palette.secondary.main,
+    learn: theme.palette.info.main,
+    dev: theme.palette.success.main,
+  }
+}
+
+function Overview() {
+  const en = useEn()
+  const { language } = useI18n()
+  const theme = useTheme()
+  const dark = theme.palette.mode === 'dark'
+  const navigate = useAuthGuideNav()
+  const groupColor = useGroupColors()
+  const canManage = usePerm(PERM.PERMISSION, ACTION.VIEW)
+
+  const chain: { icon: ReactNode; title: string; sub: string; to: AuthGuideSection }[] = [
+    { icon: <BadgeOutlinedIcon />, title: en ? 'Employee' : 'Nhân viên', sub: 'DATASPC · ExtEmployee', to: 'tables' },
+    { icon: <GroupsOutlinedIcon />, title: en ? 'Role' : 'Vai trò', sub: en ? 'Assign: by dept, band, emp code' : 'Assign: theo bộ phận, band, MSNV', to: 'roles' },
+    { icon: <KeyRoundedIcon />, title: en ? 'Permission' : 'Quyền', sub: 'RolePerm: FEATURE · V C E D X', to: canManage ? 'manage' : 'roles' },
+    { icon: <MenuRoundedIcon />, title: 'Menu & API', sub: en ? 'what you see and may call' : 'thấy menu nào, gọi được API nào', to: 'how' },
+  ]
+
+  const tasks: { icon: ReactNode; title: string; body: string; to: AuthGuideSection; ssoView?: SsoView }[] = [
+    ...(canManage
+      ? [{ icon: <ManageAccountsOutlinedIcon />, title: en ? 'Grant or revoke access' : 'Cấp / thu hồi quyền cho ai đó', body: en ? 'Edit RolePerm and Assign directly; takes effect within 60 s.' : 'Sửa RolePerm và Assign trực tiếp, có hiệu lực trong 60 giây.', to: 'manage' as const }]
+      : []),
+    { icon: <PersonSearchOutlinedIcon />, title: en ? 'Why can’t this person see a menu?' : 'Vì sao người này không thấy menu?', body: en ? 'Pick an employee, see which Assign rows match and what they get.' : 'Chọn 1 nhân viên, xem dòng Assign nào khớp và được quyền gì.', to: 'roles' },
+    { icon: <LoginRoundedIcon />, title: en ? 'How login and each request are checked' : 'Đăng nhập & mỗi request được kiểm tra ra sao', body: en ? 'Animated diagram: token → Session → EmpPerm → 200 / 401 / 403.' : 'Sơ đồ chạy thử: token → Session → EmpPerm → 200 / 401 / 403.', to: 'how' },
+    { icon: <KeyOutlinedIcon />, title: en ? 'Auto sign-in from IT PRO Dashboard' : 'Bấm từ IT PRO Dashboard là tự đăng nhập?', body: en ? 'Card click or opening it directly — step by step.' : 'Bấm card hoặc mở thẳng backlog — xem từng bước.', to: 'sso', ssoView: 'flow' },
+    { icon: <ExtensionOutlinedIcon />, title: en ? 'Let another site sign in from the dashboard' : 'Cho web khác đăng nhập từ dashboard', body: en ? 'What the target site must build: 4 steps (+1 recommended), copyable checklist.' : 'Site đích cần làm gì: 4 bước (+1 nên làm), có checklist để gửi dev.', to: 'sso', ssoView: 'integrate' },
+    { icon: <AddBoxOutlinedIcon />, title: en ? 'Add a new screen with permissions' : 'Thêm màn hình mới có phân quyền', body: en ? 'What to change in FE, BE and DB — with sample code.' : 'Cần sửa gì ở FE, BE, DB — kèm code mẫu.', to: 'newScreen' },
+    { icon: <BuildOutlinedIcon />, title: en ? 'Got 401 / 403 / SSO error' : 'Gặp 401 / 403 / lỗi SSO', body: en ? 'Symptom → cause → fix, read from F12 → Network.' : 'Triệu chứng → nguyên nhân → cách sửa, đọc từ F12 → Network.', to: 'trouble' },
+  ]
+
+  return (
+    <>
+      {/* mô hình 1 dòng */}
+      <Block
+        title={en ? 'Permissions in one line' : 'Phân quyền trong 1 dòng'}
+        hint={en ? 'Every screen and API follows this chain. Click a step to read more.' : 'Mọi màn hình và API đều đi theo chuỗi này. Bấm vào từng bước để xem chi tiết.'}
+      >
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr auto 1fr auto 1fr auto 1fr' }, alignItems: 'stretch', gap: 0.75 }}>
+          {chain.map((node, i) => {
+            const color = [theme.palette.text.secondary, groupColor.admin, groupColor.admin, groupColor.learn][i]
+            return (
+              <Box key={node.title} sx={{ display: 'contents' }}>
+                <ButtonBase
+                  onClick={() => navigate(node.to)}
+                  sx={{
+                    justifyContent: 'flex-start',
+                    gap: 1.25,
+                    p: 1.25,
+                    borderRadius: 2,
+                    border: 1,
+                    borderColor: alpha(color, 0.35),
+                    bgcolor: alpha(color, dark ? 0.1 : 0.05),
+                    textAlign: 'left',
+                    transition: 'border-color 150ms, transform 150ms',
+                    '&:hover': { borderColor: color, transform: 'translateY(-1px)' },
+                  }}
+                >
+                  <Box sx={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center', color, bgcolor: alpha(color, 0.14) }}>
+                    {node.icon}
+                  </Box>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontSize: 14, fontWeight: 800, lineHeight: 1.3 }}>{node.title}</Typography>
+                    <Typography sx={{ fontSize: 11.5, color: 'text.secondary', lineHeight: 1.4 }}>{node.sub}</Typography>
+                  </Box>
+                </ButtonBase>
+                {i < chain.length - 1 && (
+                  <Box sx={{ display: 'grid', placeItems: 'center', color: 'text.disabled', transform: { xs: 'rotate(90deg)', md: 'none' } }}>
+                    <ArrowForwardRoundedIcon fontSize="small" />
+                  </Box>
+                )}
+              </Box>
+            )
+          })}
+        </Box>
+      </Block>
+
+      {/* Bạn muốn làm gì? */}
+      <Block title={en ? 'What do you want to do?' : 'Bạn muốn làm gì?'}>
+        <Grid min={300}>
+          {tasks.map((task) => {
+            const group = groupOfSection(task.to)
+            const color = groupColor[group]
+            const groupLabel = AUTH_GUIDE_GROUPS.find((g) => g.value === group)?.label[language]
+            return (
+              <ButtonBase
+                key={task.title}
+                onClick={() => {
+                  if (task.ssoView) saveSsoView(task.ssoView)
+                  navigate(task.to)
+                }}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'flex-start',
+                  gap: 1.25,
+                  p: 1.5,
+                  borderRadius: 2,
+                  border: 1,
+                  borderColor: 'divider',
+                  textAlign: 'left',
+                  transition: 'border-color 150ms, background-color 150ms',
+                  '&:hover': { borderColor: color, bgcolor: alpha(color, dark ? 0.1 : 0.04) },
+                  '&:hover .task-arrow': { transform: 'translateX(3px)', color },
+                }}
+              >
+                <Box sx={{ width: 38, height: 38, flexShrink: 0, borderRadius: 1.5, display: 'grid', placeItems: 'center', color, bgcolor: alpha(color, 0.12) }}>
+                  {task.icon}
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.35 }}>{task.title}</Typography>
+                  <Typography sx={{ fontSize: 12.5, color: 'text.secondary', lineHeight: 1.5, mt: 0.25 }}>{task.body}</Typography>
+                  <Typography sx={{ fontSize: 11.5, fontWeight: 700, color, mt: 0.75 }}>
+                    {groupLabel} · {authSectionLabel(task.to, language)}
+                  </Typography>
+                </Box>
+                <ArrowForwardRoundedIcon className="task-arrow" sx={{ fontSize: 18, color: 'text.disabled', mt: 0.5, transition: 'transform 150ms, color 150ms' }} />
+              </ButtonBase>
+            )
+          })}
+        </Grid>
+      </Block>
+
+      {/* Quyền của bạn */}
+      <Block title={en ? 'Your access' : 'Quyền của bạn'} hint={en ? <>From <Code>/me</Code> of the signed-in account.</> : <>Lấy từ <Code>/me</Code> của tài khoản đang đăng nhập.</>}>
+        <MyAccess />
+      </Block>
+    </>
+  )
+}
+
+// =========================================================
 // PANEL
 // =========================================================
 
 const CONTENT: Record<AuthGuideSection, () => ReactNode> = {
+  mine: () => <Overview />,
   manage: () => <PermissionManager />,
-  how: () => <AuthFlowDiagram />,
-  tables: () => <Tables />,
   roles: () => <Roles />,
+  how: () => <AuthFlowDiagram />,
+  sso: () => <SsoSessionGuide />,
+  tables: () => <Tables />,
   newScreen: () => <NewScreen />,
   trouble: () => <Trouble />,
-  mine: () => <MyAccess />,
 }
 
-export function AuthGuidePanel({ section }: { section: AuthGuideSection }) {
+interface AuthGuidePanelProps {
+  section: AuthGuideSection
+  onNavigate: (section: AuthGuideSection) => void
+}
+
+export function AuthGuidePanel({ section, onNavigate }: AuthGuidePanelProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const first = useRef(true)
+
+  // đổi tab con (kể cả bấm link trong nội dung) → cuộn về đầu
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    ref.current?.scrollIntoView({ block: 'start' })
+  }, [section])
+
   return (
-    <Box
-      key={section}
-      role="tabpanel"
-      sx={{ maxWidth: 1100, width: '100%', mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2.5 }}
-    >
-      {CONTENT[section]()}
-    </Box>
+    <AuthGuideNavContext.Provider value={onNavigate}>
+      <Box
+        ref={ref}
+        key={section}
+        role="tabpanel"
+        sx={{ maxWidth: 1100, width: '100%', mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2.5, scrollMarginTop: 16 }}
+      >
+        {CONTENT[section]()}
+      </Box>
+    </AuthGuideNavContext.Provider>
   )
 }

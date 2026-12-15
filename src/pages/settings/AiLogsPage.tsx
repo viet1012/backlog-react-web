@@ -16,9 +16,13 @@ import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined'
 import { segmentedSx } from '../../components/machineMonitor/segmentedSx'
 import { GlassPanel } from '../../components/common/GlassPanel'
 import {
+  AUTH_GUIDE_GROUPS,
   AUTH_GUIDE_SECTIONS,
+  DEFAULT_AUTH_SECTION,
+  groupOfSection,
   loadAuthGuideSection,
   saveAuthGuideSection,
+  type AuthGuideGroup,
   type AuthGuideSection,
 } from '../../components/authGuide/authGuideSections'
 import { Suspense, lazy, startTransition, useMemo, useState } from 'react'
@@ -104,7 +108,7 @@ interface AdminUrlState extends AiLogFilters {
 }
 
 const TAB_URL_PARAM = urlParam.oneOf<AiLogsTab>('tab', AI_LOGS_TABS, 'logs')
-const SECTION_URL_PARAM = urlParam.oneOf<AuthGuideSection>('section', AUTH_GUIDE_SECTIONS.map((s) => s.value), 'how')
+const SECTION_URL_PARAM = urlParam.oneOf<AuthGuideSection>('section', AUTH_GUIDE_SECTIONS.map((s) => s.value), DEFAULT_AUTH_SECTION)
 
 // Tham số bị ẩn: không ghi lên URL, và URL đổi cũng không áp vào state
 function hiddenParam<V>(param: UrlParam<V>): UrlParam<V> {
@@ -273,9 +277,15 @@ export function AiLogsPage({ mode, onToggleMode }: AiLogsPageProps) {
   // tab con của tab Phân quyền, nhớ qua lần tải lại
   const [authSection, setAuthSection] = useState<AuthGuideSection>(initial.section)
 
+  // tab con mở gần nhất của từng nhóm: bấm lại nhóm thì về đúng tab con đó
+  const [lastSectionOf, setLastSectionOf] = useState<Partial<Record<AuthGuideGroup, AuthGuideSection>>>(
+    () => ({ [groupOfSection(initial.section)]: initial.section }),
+  )
+
   function changeAuthSection(next: AuthGuideSection) {
     setAuthSection(next)
     saveAuthGuideSection(next)
+    setLastSectionOf((prev) => ({ ...prev, [groupOfSection(next)]: next }))
   }
 
   const [tab, setTab] = useState<AiLogsTab>(initial.tab)
@@ -327,6 +337,18 @@ export function AiLogsPage({ mode, onToggleMode }: AiLogsPageProps) {
   const canExport = usePerm(PERM.ASSISTANT_LOG, ACTION.EXPORT)
   // Tab con "Quản lý quyền" chỉ hiện khi có PERMISSION V (mở bằng link thì panel tự báo thiếu quyền)
   const canManagePerms = usePerm(PERM.PERMISSION, ACTION.VIEW)
+
+  const visibleSections = AUTH_GUIDE_SECTIONS.filter((s) => s.value !== 'manage' || canManagePerms || authSection === 'manage')
+  const authGroup = groupOfSection(authSection)
+  const groupSections = visibleSections.filter((s) => s.group === authGroup)
+
+  function changeAuthGroup(next: AuthGuideGroup) {
+    const remembered = lastSectionOf[next]
+    const target = remembered && visibleSections.some((s) => s.value === remembered)
+      ? remembered
+      : visibleSections.find((s) => s.group === next)?.value
+    if (target) changeAuthSection(target)
+  }
 
   // đổi bộ lọc → về trang đầu
   function changeFilters(next: AiLogFilters) {
@@ -473,19 +495,35 @@ export function AiLogsPage({ mode, onToggleMode }: AiLogsPageProps) {
                 </Tabs>
               ) : (
                 <Tabs
-                  value={authSection}
-                  onChange={(_, next: AuthGuideSection) => changeAuthSection(next)}
+                  value={authGroup}
+                  onChange={(_, next: AuthGuideGroup) => changeAuthGroup(next)}
                   variant="scrollable"
                   scrollButtons="auto"
                   aria-label={t.aiLogs.tabs.auth}
                   sx={mainTabsSx}
                 >
-                  {AUTH_GUIDE_SECTIONS.filter((s) => s.value !== 'manage' || canManagePerms || authSection === 'manage').map((s) => (
-                    <Tab key={s.value} value={s.value} icon={s.icon} iconPosition="start" label={s.label[language]} />
+                  {AUTH_GUIDE_GROUPS.map((g) => (
+                    <Tab key={g.value} value={g.value} icon={g.icon} iconPosition="start" label={g.label[language]} />
                   ))}
                 </Tabs>
               )}
             </Box>
+
+            {/* tab con của nhóm Phân quyền đang chọn (nhóm chỉ 1 tab con thì ẩn) */}
+            {tab === 'auth' && groupSections.length > 1 && (
+              <Tabs
+                value={authSection}
+                onChange={(_, next: AuthGuideSection) => changeAuthSection(next)}
+                variant="scrollable"
+                scrollButtons="auto"
+                aria-label={AUTH_GUIDE_GROUPS.find((g) => g.value === authGroup)?.label[language]}
+                sx={[pillTabsSx, { '& .MuiTab-root svg': { fontSize: 15 } }]}
+              >
+                {groupSections.map((s) => (
+                  <Tab key={s.value} value={s.value} icon={s.icon} iconPosition="start" label={s.label[language]} sx={{ gap: 0.5 }} />
+                ))}
+              </Tabs>
+            )}
 
             {tab === 'logs' && (
               <>
@@ -579,7 +617,7 @@ export function AiLogsPage({ mode, onToggleMode }: AiLogsPageProps) {
           }}
         >
           <Suspense fallback={<TabLoading />}>
-            <AuthGuidePanel section={authSection} />
+            <AuthGuidePanel section={authSection} onNavigate={changeAuthSection} />
           </Suspense>
         </GlassPanel>
       )}
