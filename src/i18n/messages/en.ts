@@ -104,6 +104,7 @@ export const en = {
             setting: 'SETTING',
         },
         pcTraining: 'PC Training',
+        hfStock: 'HF Stock',
         sph: 'SPH',
         asakai: 'Asakai',
         costMonitoring: 'Cost Monitoring',
@@ -885,6 +886,7 @@ export const en = {
             utilityEvnCompare: 'EVN GM vs. measured electricity by day, import EVN Excel',
             pdf2cad: 'Convert drawing PDFs / scans to DXF, redraw from templates',
             pcTraining: 'Production Control training material',
+            hfStock: 'Warehouse app F2 MTO SYSTEM: MTO / MTS process',
         } as Record<string, string | undefined>,
         graphics: {
             button: 'Graphics',

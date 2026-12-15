@@ -782,6 +782,7 @@ export const vi: Messages = {
             utilityEvnCompare: 'So sánh số GM EVN với số đồng hồ theo ngày, import Excel EVN',
             pdf2cad: 'Chuyển bản vẽ PDF / scan sang DXF, vẽ lại từ mẫu',
             pcTraining: 'Tài liệu đào tạo Production Control',
+            hfStock: 'Quy trình app kho F2 MTO SYSTEM: MTO / MTS',
         },
         graphics: {
             button: 'Đồ hoạ',

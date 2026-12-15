@@ -19,6 +19,7 @@ export const CostMonitoringPage = lazyPage(() => import('./production/CostMonito
 export const DeadstockPage = lazyPage(() => import('./management/DeadstockPage').then((m) => m.DeadstockPage))
 export const ExportListPage = lazyPage(() => import('./planning/ExportListPage').then((m) => m.ExportListPage))
 export const FacConfirmPage = lazyPage(() => import('./planning/FacConfirmPage').then((m) => m.FacConfirmPage))
+export const HfStockProcessPage = lazyPage(() => import('./production/HfStockProcessPage').then((m) => m.HfStockProcessPage))
 export const KpiPage = lazyPage(() => import('./management/KpiPage').then((m) => m.KpiPage))
 export const MachineLocatorPage = lazyPage(() => import('./settings/MachineLocatorPage').then((m) => m.MachineLocatorPage))
 export const MachineMonitorPage = lazyPage(() => import('./monitoring/MachineMonitorPage').then((m) => m.MachineMonitorPage))
@@ -40,6 +41,7 @@ export const UserHomePage = lazyPage(() => import('./planning/UserHomePage').the
 // the chunk is downloading before the click
 const pagesByRoute: Record<string, { preload: () => Promise<unknown> }> = {
   '/pc-training': PcTrainingPage,
+  '/hf-stock': HfStockProcessPage,
   '/sph': SphPage,
   '/asakai': AsakaiPage,
   '/cost-monitoring': CostMonitoringPage,

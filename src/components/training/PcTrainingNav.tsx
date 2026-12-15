@@ -16,14 +16,22 @@ const trainingNavItems = [
   { id: 'resources', label: 'Resources' },
 ] as const
 
+export interface TrainingNavItem {
+  id: string
+  label: string
+}
+
 interface Props {
+  /** Mặc định: các mục của trang PC Training. Trang tài liệu khác (HF Stock…) truyền danh sách riêng */
+  items?: readonly TrainingNavItem[]
+  ariaLabel?: string
   scrollRef: RefObject<HTMLDivElement | null>
   activeId: string
   onActiveIdChange: (id: string) => void
   onNavigate: (id: string) => void
 }
 
-export function PcTrainingNav({ scrollRef, activeId, onActiveIdChange, onNavigate }: Props) {
+export function PcTrainingNav({ items = trainingNavItems, ariaLabel = 'PC training sections', scrollRef, activeId, onActiveIdChange, onNavigate }: Props) {
   const [showTop, setShowTop] = useState(false)
 
   useEffect(() => {
@@ -31,7 +39,7 @@ export function PcTrainingNav({ scrollRef, activeId, onActiveIdChange, onNavigat
     if (!root) return
 
     const onScroll = () => setShowTop(root.scrollTop > 520)
-    const sections = trainingNavItems
+    const sections = items
       .map(({ id }) => document.getElementById(id))
       .filter((section): section is HTMLElement => section != null)
     const observer = new IntersectionObserver(
@@ -51,13 +59,13 @@ export function PcTrainingNav({ scrollRef, activeId, onActiveIdChange, onNavigat
       observer.disconnect()
       root.removeEventListener('scroll', onScroll)
     }
-  }, [onActiveIdChange, scrollRef])
+  }, [items, onActiveIdChange, scrollRef])
 
   return (
     <>
       <Box
         component="nav"
-        aria-label="PC training sections"
+        aria-label={ariaLabel}
         sx={(theme) => ({
           position: 'sticky', top: 0, zIndex: 5, mx: -0.5, px: 0.5, py: 0.7,
           overflowX: 'auto', bgcolor: theme.palette.mode === 'dark'
@@ -67,7 +75,7 @@ export function PcTrainingNav({ scrollRef, activeId, onActiveIdChange, onNavigat
         })}
       >
         <Stack direction="row" spacing={0.5} sx={{ width: 'max-content' }}>
-          {trainingNavItems.map((item) => (
+          {items.map((item) => (
             <Button
               key={item.id}
               size="small"
