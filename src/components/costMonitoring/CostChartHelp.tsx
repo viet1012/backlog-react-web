@@ -60,6 +60,52 @@ function Swatch({ swatch }: { swatch: CostHelpSwatch }) {
   )
 }
 
+// Màu nhấn của 1 mục = màu đường trên chart; cột / vùng nhiều màu → null (dùng màu chữ chính)
+function accentOf(swatch: CostHelpSwatch): string | null {
+  return swatch.kind === 'line' ? swatch.color : null
+}
+
+// "**cụm chữ**" trong mô tả → in đậm, màu chữ chính (chỗ cần nhìn); phần còn lại chữ phụ
+function Emphasized({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+        part.startsWith('**') && part.endsWith('**')
+          ? <Box key={i} component="strong" sx={{ fontWeight: 700, color: 'text.primary' }}>{part.slice(2, -2)}</Box>
+          : part,
+      )}
+    </>
+  )
+}
+
+// Dòng số thật: phần sau dấu "=" cuối cùng (kết quả) in đậm + màu của đường
+function Calc({ calc, accent }: { calc: string; accent: string | null }) {
+  const cut = calc.lastIndexOf('=')
+  const head = cut >= 0 ? calc.slice(0, cut + 1) : ''
+  const result = cut >= 0 ? calc.slice(cut + 1) : calc
+  return (
+    <Typography
+      component="div"
+      sx={(theme) => ({
+        mt: 0.5,
+        pl: 0.75,
+        pr: 1,
+        py: 0.35,
+        display: 'inline-block',
+        fontSize: 12,
+        fontWeight: 500,
+        borderRadius: 1,
+        borderLeft: `3px solid ${accent ?? theme.palette.text.secondary}`,
+        bgcolor: alpha(accent ?? theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.16 : 0.07),
+        ...TABULAR_NUMS,
+      })}
+    >
+      {head}
+      <Box component="span" sx={{ fontWeight: 800, fontSize: 12.5, color: accent ?? 'text.primary' }}>{result}</Box>
+    </Typography>
+  )
+}
+
 // Nút "?" cạnh tiêu đề chart: bấm mở popover giải thích từng đường / cột được tính thế nào
 export function CostChartHelp({ title, label, items, footer }: CostChartHelpProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -94,7 +140,7 @@ export function CostChartHelp({ title, label, items, footer }: CostChartHelpProp
       >
         <Typography sx={{ fontSize: 13, fontWeight: 800, mb: 1 }}>{title}</Typography>
 
-        <Stack sx={{ gap: 1.1 }}>
+        <Stack sx={{ gap: 1.25 }}>
           {items.map((item) => (
             <Box key={item.key} sx={{ display: 'grid', gridTemplateColumns: '24px minmax(0, 1fr)', columnGap: 1 }}>
               <Box sx={{ pt: '4px', display: 'flex', justifyContent: 'center' }}>
@@ -102,24 +148,10 @@ export function CostChartHelp({ title, label, items, footer }: CostChartHelpProp
               </Box>
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.4 }}>{item.name}</Typography>
-                <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>{item.desc}</Typography>
-                {item.calc && (
-                  <Typography
-                    sx={{
-                      mt: 0.25,
-                      px: 0.75,
-                      py: 0.25,
-                      display: 'inline-block',
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      borderRadius: 1,
-                      bgcolor: 'action.hover',
-                      ...TABULAR_NUMS,
-                    }}
-                  >
-                    {item.calc}
-                  </Typography>
-                )}
+                <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>
+                  <Emphasized text={item.desc} />
+                </Typography>
+                {item.calc && <Calc calc={item.calc} accent={accentOf(item.swatch)} />}
               </Box>
             </Box>
           ))}
