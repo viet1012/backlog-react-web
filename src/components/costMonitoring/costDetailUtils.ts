@@ -44,6 +44,11 @@ export function formatNum(value: number | null | undefined, digits = 1) {
   })
 }
 
+// Ratio % → vế "± x%" trong FC × (1 ± Ratio): -14.1 → "− 14.1%", 5 → "+ 5.0%"
+export function ratioTerm(ratioPct: number): string {
+  return `${ratioPct < 0 ? '−' : '+'} ${formatNum(Math.abs(ratioPct))}%`
+}
+
 // +1.2 / -0.5 – dùng cho chênh lệch
 export function formatSigned(value: number | null | undefined, digits = 1) {
   if (value == null) return '–'

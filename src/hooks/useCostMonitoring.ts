@@ -143,8 +143,8 @@ export function useCostMonitoringDetail(
 }
 
 
-// số dòng / trang mặc định = mặc định của BE
-export const COST_TX_DEFAULT_PAGE_SIZE = 50
+// số dòng / trang mặc định (= tối đa BE cho phép); luôn gửi size lên BE nên không phụ thuộc mặc định của BE
+export const COST_TX_DEFAULT_PAGE_SIZE = 200
 
 // ---------- trang giao dịch (BE: tìm / lọc / sắp xếp / phân trang – /detail/transactions) ----------
 // query null = mặc định (không tìm / lọc / sắp xếp, trang đầu, số dòng mặc định) → dùng luôn initial

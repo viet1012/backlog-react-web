@@ -25,6 +25,8 @@ import type {
     CostDetailResponse,
     CostDetailTarget,
     CostDetailTransaction,
+    CostDetailTransactionReturns,
+    CostDetailPace,
     CostDetailTransactionPage,
     CostDetailTxQuery,
     CostMonitoringChartResponse,
@@ -322,6 +324,21 @@ function mapTransaction(tx: JsonRecord): CostDetailTransaction {
         costCenter: text(tx.costCenter),
         costCenterName: text(tx.costCenterName),
         machine: text(tx.machine),
+        returns: mapReturns(tx.returns),
+    }
+}
+
+// Nhóm cùng vật tư + cost center có trả kho trong kỳ; null = không có trả kho
+function mapReturns(value: unknown): CostDetailTransactionReturns | null {
+    if (!value || typeof value !== 'object') return null
+    const r = value as JsonRecord
+    return {
+        issuedQty: num(r.issuedQty),
+        returnedQty: num(r.returnedQty),
+        issuedK: num(r.issuedK),
+        returnedK: num(r.returnedK),
+        netK: num(r.netK),
+        fullyReturned: r.fullyReturned === true,
     }
 }
 
@@ -409,6 +426,29 @@ export async function getCostMonitoringDetail(
         kpi: mapKpi(result.kpi),
         daily: mapDaily(result.daily),
         transactions: mapTransactionPage(result.transactions),
+        nonWorkingDays: Array.isArray(result.nonWorkingDays)
+            ? (result.nonWorkingDays as unknown[]).map(date).filter((d): d is string => d != null)
+            : [],
+        pace: mapPace(result.pace),
+    }
+}
+
+function mapPace(value: unknown): CostDetailPace | null {
+    if (!value || typeof value !== 'object') return null
+    const p = value as JsonRecord
+    const days = Array.isArray(p.days) ? (p.days as JsonRecord[]) : []
+    return {
+        workingDays: num(p.workingDays) ?? 0,
+        workingDaysElapsed: num(p.workingDaysElapsed) ?? 0,
+        fcMtd: num(p.fcMtd),
+        fluctMtd: num(p.fluctMtd),
+        actVsFluctMtdPct: num(p.actVsFluctMtdPct),
+        days: days.flatMap((d) => {
+            const day = date(d.date)
+            return day
+                ? [{ date: day, working: d.working !== false, dayTarget: num(d.dayTarget), fcCum: num(d.fcCum), fluctCum: num(d.fluctCum) }]
+                : []
+        }),
     }
 }
 

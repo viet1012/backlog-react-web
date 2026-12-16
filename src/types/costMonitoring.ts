@@ -129,6 +129,22 @@ export interface CostDetailTransaction {
     costCenter: string | null
     costCenterName: string | null
     machine: string | null
+    // dòng thuộc 1 cặp xuất / trả kho; null = không có. BE ghép mỗi dòng trả với 1 dòng xuất
+    // (cùng mã + cost center, lần xuất gần nhất trước ngày trả, ưu tiên cùng máy) và xếp dòng trả
+    // ngay dưới dòng xuất, theo tiền ròng của cặp.
+    returns: CostDetailTransactionReturns | null
+}
+
+// Số của cặp: dòng xuất + các dòng trả ghép vào nó (cả kỳ, không theo bộ lọc của bảng).
+// Dòng trả không ghép được (xuất từ kỳ trước): issuedQty = 0
+export interface CostDetailTransactionReturns {
+    issuedQty: number | null
+    returnedQty: number | null
+    issuedK: number | null
+    returnedK: number | null
+    // còn dùng = xuất − trả (K$)
+    netK: number | null
+    fullyReturned: boolean
 }
 
 export interface CostDetailTransactionPage {
@@ -159,6 +175,34 @@ export interface CostDetailResponse {
     kpi: CostDetailKpi
     daily: CostDetailDailyRow[]
     transactions: CostDetailTransactionPage
+    // ngày nhà máy nghỉ cả tháng ("YYYY-MM-DD"); rỗng = coi mọi ngày là ngày làm việc
+    nonWorkingDays: string[]
+    // target phân bổ theo ngày làm việc (BE); null = BE cũ chưa trả
+    pace: CostDetailPace | null
+}
+
+// FC / FC+Inven chia đều cho ngày làm việc (giống chart "Cost By Day" của Morning Report)
+export interface CostDetailPace {
+    workingDays: number
+    // số ngày làm việc từ ngày 1 tới asOfDate
+    workingDaysElapsed: number
+    // target tới asOfDate = FC / FC+Inven × elapsed / workingDays
+    fcMtd: number | null
+    fluctMtd: number | null
+    // Act MTD / fluctMtd × 100
+    actVsFluctMtdPct: number | null
+    // đủ mọi ngày trong tháng
+    days: CostDetailPaceDay[]
+}
+
+export interface CostDetailPaceDay {
+    date: string
+    working: boolean
+    // FC+Inven / workingDays; ngày nghỉ = 0
+    dayTarget: number | null
+    // lũy kế tới hết ngày đó
+    fcCum: number | null
+    fluctCum: number | null
 }
 
 // tham số lọc / phân trang giao dịch (server-side)

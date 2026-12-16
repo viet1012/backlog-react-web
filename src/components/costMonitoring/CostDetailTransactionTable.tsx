@@ -9,6 +9,7 @@ import UnfoldMoreRoundedIcon from '@mui/icons-material/UnfoldMoreRounded'
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
+import UndoRoundedIcon from '@mui/icons-material/UndoRounded'
 import {
   Alert,
   Box,
@@ -80,7 +81,8 @@ type SortColumn = Exclude<CostTxSortField, 'date'>
 type SortState = { field: SortColumn; dir: 'asc' | 'desc' } | null
 
 // BE cho tối đa 200 dòng / trang
-const ROWS_PER_PAGE_OPTIONS = [25, COST_TX_DEFAULT_PAGE_SIZE, 100, 200]
+// BE cho tối đa 1000 dòng / trang (CostMonitoringDetailService.MAX_PAGE_SIZE)
+const ROWS_PER_PAGE_OPTIONS = [25, 50, 100, 200, 500, 1000]
 // gõ xong mới gọi BE (không gửi mỗi phím)
 const SEARCH_DEBOUNCE_MS = 300
 const cellSx = { ...TABULAR_NUMS, fontSize: 12.5, py: 0.375, px: 1 } as const
@@ -88,6 +90,65 @@ const headSx = { ...cellSx, py: 0.5, fontWeight: 700, whiteSpace: 'nowrap', bgco
 
 function costCenterText(tx: CostDetailTransaction) {
   return tx.costCenterName ?? tx.costCenter
+}
+
+function qtyText(value: number | null, unit: string | null) {
+  if (value == null) return '–'
+  return `${formatNum(value, value % 1 === 0 ? 0 : 2)}${unit ? ` ${unit}` : ''}`
+}
+
+// Nhãn nhỏ cạnh tên vật tư: BE ghép mỗi dòng trả kho với 1 dòng xuất (cặp), số trong badge là của cặp
+//   dòng trả kho → "Trả kho"; dòng xuất được ghép → "Đã trả hết" (xám) / "Đã trả 1/2 ST" (cam)
+function ReturnBadge({ tx, isReturnRow }: { tx: CostDetailTransaction; isReturnRow: boolean }) {
+  const { t } = useI18n()
+  const labels = t.costDetail.tx
+  const r = tx.returns
+  if (!r) return null
+
+  const matched = r.issuedQty != null && r.issuedQty > 0
+  const tooltip = !isReturnRow
+    ? labels.returnTooltip(
+        qtyText(r.issuedQty, tx.qtyUnit),
+        formatNum(r.issuedK, 3),
+        qtyText(r.returnedQty, tx.qtyUnit),
+        formatNum(r.returnedK, 3),
+        formatNum(r.netK, 3),
+      )
+    : matched
+      ? labels.returnRowTooltip(qtyText(Math.abs(tx.qty ?? 0), tx.qtyUnit), formatNum(Math.abs(tx.amountK ?? 0), 3), qtyText(r.issuedQty, tx.qtyUnit))
+      : labels.returnUnmatchedTooltip(qtyText(Math.abs(tx.qty ?? 0), tx.qtyUnit), formatNum(Math.abs(tx.amountK ?? 0), 3))
+
+  const label = isReturnRow
+    ? labels.returnRow
+    : r.fullyReturned
+      ? labels.fullyReturned
+      : labels.partlyReturned(
+          r.returnedQty == null ? '–' : formatNum(r.returnedQty, r.returnedQty % 1 === 0 ? 0 : 2),
+          qtyText(r.issuedQty, tx.qtyUnit),
+        )
+
+  const tone = isReturnRow ? 'error' : r.fullyReturned ? 'default' : 'warning'
+
+  return (
+    <Tooltip arrow title={tooltip}>
+      <Chip
+        size="small"
+        variant="outlined"
+        color={tone}
+        icon={<UndoRoundedIcon />}
+        label={label}
+        sx={{
+          ml: 0.75,
+          height: 18,
+          fontSize: 10.5,
+          fontWeight: 700,
+          verticalAlign: 'text-bottom',
+          '& .MuiChip-label': { px: 0.6 },
+          '& .MuiChip-icon': { fontSize: 12, ml: 0.5, mr: -0.25 },
+        }}
+      />
+    </Tooltip>
+  )
 }
 
 const headButtonSx = {
@@ -513,14 +574,34 @@ export function CostDetailTransactionTable({
                   {loading ? '…' : hasConditions ? labels.searchEmpty : labels.empty}
                 </TableCell>
               </TableRow>
-            ) : items.map((tx, index) => (
+            ) : items.map((tx, index) => {
+              // vật tư có trả kho: dòng xuất trả hết → mờ + gạch số tiền; dòng nhóm có vạch màu bên trái
+              const isReturnRow = tx.returns != null && tx.amountK != null && tx.amountK < 0
+              const fullyReturnedIssue = tx.returns?.fullyReturned === true && !isReturnRow
+              return (
               // BE không có id → khóa theo vị trí trong trang
-              <TableRow key={`${page}-${index}`} hover>
-                <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>
+              <TableRow
+                key={`${page}-${index}`}
+                hover
+                sx={fullyReturnedIssue ? { '& td': { color: 'text.secondary' } } : undefined}
+              >
+                <TableCell
+                  sx={(theme) => ({
+                    ...cellSx,
+                    whiteSpace: 'nowrap',
+                    // vạch nhóm: xám = trả hết, cam = trả một phần
+                    boxShadow: tx.returns
+                      ? `inset 3px 0 0 ${tx.returns.fullyReturned ? theme.palette.text.disabled : theme.palette.warning.main}`
+                      : undefined,
+                  })}
+                >
                   {tx.date ? dayjs(tx.date).format('DD/MM/YYYY') : '–'}
                 </TableCell>
                 <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>{tx.code ?? '–'}</TableCell>
-                <TableCell sx={{ ...cellSx, wordBreak: 'break-word', minWidth: 160 }}>{tx.name ?? '–'}</TableCell>
+                <TableCell sx={{ ...cellSx, wordBreak: 'break-word', minWidth: 160 }}>
+                  {tx.name ?? '–'}
+                  {tx.returns && <ReturnBadge tx={tx} isReturnRow={isReturnRow} />}
+                </TableCell>
                 {optionalColumns.map((c) => (
                   <TableCell key={c.key} sx={{ ...cellSx, wordBreak: 'break-word' }}>
                     {c.value(tx) ?? '–'}
@@ -538,13 +619,17 @@ export function CostDetailTransactionTable({
                     ...cellSx,
                     whiteSpace: 'nowrap',
                     fontWeight: 600,
-                    color: tx.amountK != null && tx.amountK < 0 ? statusTextColor(theme, 'error') : 'text.primary',
+                    color: tx.amountK != null && tx.amountK < 0
+                      ? statusTextColor(theme, 'error')
+                      : fullyReturnedIssue ? 'text.secondary' : 'text.primary',
+                    textDecoration: fullyReturnedIssue ? 'line-through' : undefined,
                   })}
                 >
                   {formatNum(tx.amountK, 3)}
                 </TableCell>
               </TableRow>
-            ))}
+              )
+            })}
           </TableBody>
         </Table>
       </TableContainer>

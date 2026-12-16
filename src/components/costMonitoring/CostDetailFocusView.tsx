@@ -37,10 +37,12 @@ import {
   STATUS_BADGE,
   STATUS_BADGE_DARK_FG,
   TABULAR_NUMS,
+  seriesColorOf,
   type CostBadgeLevel,
 } from './costChartConfig'
+import { CostChartHelp, type CostHelpItem } from './CostChartHelp'
 import { buildRows, getCostStatus } from './costChartUtils'
-import { findAbnormalDays, formatNum, formatPct, formatSignedPct } from './costDetailUtils'
+import { findAbnormalDays, formatNum, formatPct, formatSignedPct, ratioTerm } from './costDetailUtils'
 import { useI18n } from '../../i18n/useI18n'
 import { isTypingTarget } from '../common/shortcuts'
 import { statusTextColor } from '../../theme/statusTones'
@@ -570,6 +572,34 @@ export function CostDetailFocusView({
   const parentChart = charts.find((c) => c.div === target.div && c.chart === target.chart)
   const isOt = target.chart === 'OT'
 
+  // Popover "?" của chart tháng: từng đường được tính thế nào, kèm số của khung đang xem
+  const help = t.costDetail.help
+  const dark = theme.palette.mode === 'dark'
+  const kpi = data?.kpi
+  const now = (value: number | null | undefined) => (value != null ? help.now(formatNum(value)) : null)
+  const monthHelpItems: CostHelpItem[] = [
+    { key: 'fc', name: help.fc, desc: help.fcDesc, calc: now(kpi?.fc), swatch: { kind: 'line', color: seriesColorOf('fcTgt', dark), dash: '5 3' } },
+    {
+      key: 'fluct',
+      name: help.fluct,
+      desc: help.fluctDesc,
+      calc: kpi?.fc != null && kpi.fluct != null && kpi.ratioPct != null
+        ? help.fluctCalc(formatNum(kpi.fc), ratioTerm(kpi.ratioPct), formatNum(kpi.fluct))
+        : now(kpi?.fluct),
+      swatch: { kind: 'line', color: seriesColorOf('fluctTgt', dark) },
+    },
+    { key: 'pl', name: help.pl, desc: help.plDesc, calc: now(parentChart?.plTgt), swatch: { kind: 'line', color: seriesColorOf('plTgt', dark) } },
+    { key: 'act', name: help.actual, desc: help.actualDesc, calc: now(kpi?.actMtd), swatch: { kind: 'line', color: seriesColorOf('actMtd', dark) } },
+    { key: 'est', name: help.estimate, desc: help.estimateDesc, calc: now(kpi?.estimateEom), swatch: { kind: 'line', color: seriesColorOf('estMtd', dark), dash: '4 3' } },
+    {
+      key: 'badge',
+      name: help.badge,
+      desc: help.badgeDesc,
+      calc: null,
+      swatch: { kind: 'bars', colors: [STATUS_BADGE.ok.fg, STATUS_BADGE.over.fg] },
+    },
+  ]
+
   const retryAction = onRetry
     ? <Button color="inherit" size="small" onClick={onRetry}>{t.common.retry}</Button>
     : undefined
@@ -596,8 +626,12 @@ export function CostDetailFocusView({
           <CostDetailDailyChart
             rows={data.daily}
             month={data.month}
+            nonWorkingDays={data.nonWorkingDays}
+            pace={data.pace}
+            actMtd={data.kpi.actMtd}
             fcTgt={data.kpi.fc}
             fluctTgt={data.kpi.fluct}
+            ratioPct={data.kpi.ratioPct}
             abnormalDays={abnormalDays}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
@@ -715,6 +749,10 @@ export function CostDetailFocusView({
           <Box sx={{ flex: 1, minHeight: 220, display: 'flex', flexDirection: 'column' }}>
             {dayChip && <Box sx={{ mb: 0.5, flexShrink: 0 }}>{dayChip}</Box>}
             <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+              {/* "?" góc phải trên vùng chart (chỗ trống, không đè nhãn giá trị ở mép phải) */}
+              <Box sx={{ position: 'absolute', top: 2, right: 4, zIndex: 2 }}>
+                <CostChartHelp title={help.monthTitle} label={help.button} items={monthHelpItems} footer={help.footer} />
+              </Box>
               <Box sx={{ position: { md: 'absolute' }, inset: 0 }}>
                 <CostChartCard
                   month={chartMonth}

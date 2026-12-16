@@ -1,7 +1,7 @@
-import { Box, Stack, Typography, useTheme } from '@mui/material'
+import { Box, ButtonBase, Stack, Typography, useTheme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import dayjs from 'dayjs'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Area,
   Bar,
@@ -10,24 +10,32 @@ import {
   ComposedChart,
   LabelList,
   Line,
-  ReferenceLine,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
 import { ResponsiveContainer } from '../common/StableResponsiveContainer'
 import type { TooltipContentProps } from 'recharts'
-import type { CostDetailDailyRow } from '../../types/costMonitoring'
+import type { CostDetailDailyRow, CostDetailPace } from '../../types/costMonitoring'
 import { TABULAR_NUMS, seriesColorOf } from './costChartConfig'
-import { formatNum } from './costDetailUtils'
+import { formatNum, ratioTerm } from './costDetailUtils'
+import { CostChartHelp, type CostHelpItem } from './CostChartHelp'
 import { useI18n } from '../../i18n/useI18n'
 
 interface CostDetailDailyChartProps {
   rows: CostDetailDailyRow[]
   // "2026.12" – để trải trục X đủ cả tháng
   month?: string
+  // ngày nghỉ ("YYYY-MM-DD", WD_Office = 0): target ngày = 0, FC+Inven chia cho các ngày còn lại
+  nonWorkingDays?: string[]
+  // target theo ngày làm việc do BE tính (null = BE cũ → FE tự tính từ nonWorkingDays)
+  pace?: CostDetailPace | null
+  // Act MTD (KPI) – dòng số "Act MTD / FC+Inven MTD / Ratio" trên chart
+  actMtd?: number | null
   fcTgt: number | null
   fluctTgt: number | null
+  // Ratio Sale&Inven mới nhất, % – chỉ để hiện công thức FC × (1 + Ratio) trong popover "?"
+  ratioPct?: number | null
   abnormalDays: Set<string>
   selectedDate: string | null
   onSelectDate: (date: string | null) => void
@@ -40,6 +48,10 @@ interface CostDetailDailyChartProps {
 }
 
 const ABNORMAL_COLOR = '#F59E0B'
+
+// thành phần bật / tắt được qua legend
+type SeriesKey = 'daily' | 'under' | 'over' | 'target' | 'cum' | 'fc' | 'fluct'
+const NO_DAYS: string[] = []
 // số khoảng chia trên 0 – 2 trục cùng số khoảng để lưới khớp nhau
 const TICK_INTERVALS = 4
 
@@ -62,16 +74,26 @@ function niceScale(maxRaw: number, below: number) {
 interface DayPoint extends Omit<CostDetailDailyRow, 'date'> {
   date: string
   label: string
-  // target chi trong ngày = Fluct (cả tháng, tại ngày đó) / số ngày trong tháng (null = không có Fluct)
+  // ngày nghỉ (F2_Working_Date.WD_Office = 0)
+  nonWorking: boolean
+  // target chi trong ngày = FC+Inven / số ngày làm việc; ngày nghỉ = 0 (null = không có FC+Inven)
   dayTarget: number | null
+  // dayTarget để vẽ vùng xám: chặn ở 0 (ngày nghỉ Ratio giảm có thể âm – số thật vẫn ở tooltip)
+  dayTargetArea: number | null
+  // FC / FC+Inven lũy kế theo ngày làm việc (giống chart Cost By Day của Morning Report)
+  fcCum: number | null
+  fluctCum: number | null
 }
 
-// Trải đủ các ngày trong tháng: ngày chưa có dữ liệu để trống (cột / line không vẽ).
-// Ngày tương lai dùng Fluct mới nhất để vẽ target cả tháng.
+// Trải đủ các ngày trong tháng: ngày chưa có dữ liệu để trống (cột / line actual không vẽ).
+// Target lấy từ BE (pace.days); BE cũ chưa có pace → tự chia FC / FC+Inven theo ngày làm việc.
 function buildFullMonth(
   rows: CostDetailDailyRow[],
   month: string | undefined,
+  fcTgt: number | null,
   fluctTgt: number | null,
+  nonWorkingDays: string[],
+  pace: CostDetailPace | null,
 ): DayPoint[] {
   const base = month
     ? dayjs(`${month.replace('.', '-')}-01`)
@@ -79,18 +101,30 @@ function buildFullMonth(
       ? dayjs(rows[0].date).startOf('month')
       : null
   if (!base || !base.isValid()) {
-    return rows.map((r) => ({ ...r, label: dayjs(r.date).format('D'), dayTarget: null }))
+    return rows.map((r) => ({
+      ...r, label: dayjs(r.date).format('D'), nonWorking: false, dayTarget: null, dayTargetArea: null, fcCum: null, fluctCum: null,
+    }))
   }
 
   const byDate = new Map(rows.map((r) => [r.date, r]))
+  const paceByDate = new Map((pace?.days ?? []).map((p) => [p.date, p]))
   const days = base.daysInMonth()
-  return Array.from({ length: days }, (_, i) => {
+  const monthKey = base.format('YYYY-MM')
+  const off = new Set(nonWorkingDays.filter((d) => d.startsWith(monthKey)))
+  const workingDays = Math.max(1, days - off.size)
+  let workingSoFar = 0
+
+  const points: DayPoint[] = Array.from({ length: days }, (_, i) => {
     const d = base.add(i, 'day')
     const date = d.format('YYYY-MM-DD')
     const r = byDate.get(date)
-    const fluct = r?.fluct ?? fluctTgt
-    const dayTarget = fluct != null ? Math.round((fluct / days) * 10) / 10 : null
+    const p = paceByDate.get(date)
+    const nonWorking = p ? !p.working : off.has(date)
+    if (!nonWorking) workingSoFar += 1
+    const share = (total: number | null) => (total == null ? null : (total * workingSoFar) / workingDays)
+    const dayTarget = p ? p.dayTarget : fluctTgt == null ? null : nonWorking ? 0 : fluctTgt / workingDays
     return {
+      nonWorking,
       date,
       label: d.format('DD'),
       daily: r?.daily ?? null,
@@ -99,16 +133,26 @@ function buildFullMonth(
       fluct: r?.fluct ?? null,
       diff: r?.diff ?? null,
       dayTarget,
+      dayTargetArea: dayTarget == null ? null : Math.max(0, dayTarget),
+      fcCum: p ? p.fcCum : share(fcTgt),
+      fluctCum: p ? p.fluctCum : share(fluctTgt),
     }
   })
+  // Giữ đủ ngày trên trục X giống sheet MO_Asakai: ngày nghỉ (WD_Office = 0) target = 0
+  // → vùng target tụt xuống thành "hố", đường FC / FC+Inven lũy kế đi ngang
+  return points
 }
 
-// Cột = chi trong ngày (trục phải), line = lũy kế (trục trái) + 2 đường ngang FC / Fluct
+// Cột = chi trong ngày (trục trái), line = lũy kế actual / FC / FC+Inven (trục phải) – giống sheet MO_Asakai
 export function CostDetailDailyChart({
   rows,
   month,
+  nonWorkingDays = NO_DAYS,
+  pace = null,
+  actMtd = null,
   fcTgt,
   fluctTgt,
+  ratioPct = null,
   abnormalDays,
   selectedDate,
   onSelectDate,
@@ -128,17 +172,38 @@ export function CostDetailDailyChart({
   const fcColor = seriesColorOf('fcTgt', dark)
   const fluctColor = seriesColorOf('fluctTgt', dark)
 
-  const data = useMemo(() => buildFullMonth(rows, month, fluctTgt), [rows, month, fluctTgt])
+  const data = useMemo(
+    () => buildFullMonth(rows, month, fcTgt, fluctTgt, nonWorkingDays, pace),
+    [rows, month, fcTgt, fluctTgt, nonWorkingDays, pace],
+  )
   const hasTarget = data.some((r) => r.dayTarget != null)
 
-  const colorOf = (r: DayPoint) => {
-    if (r.daily == null) return barColor
-    if (r.dayTarget == null) return barColor
-    return r.daily > r.dayTarget ? overColor : underColor
+  // loại cột: so với target ngày (không có target → 1 loại chung)
+  const barKindOf = (r: DayPoint): SeriesKey => {
+    if (r.daily == null || r.dayTarget == null) return 'daily'
+    return r.daily > r.dayTarget ? 'over' : 'under'
   }
+
+  const colorOf = (r: DayPoint) => {
+    const kind = barKindOf(r)
+    return kind === 'over' ? overColor : kind === 'under' ? underColor : barColor
+  }
+
+  // Bấm mục legend → ẩn / hiện phần tương ứng (thang trục giữ nguyên để chart không nhảy)
+  const [hidden, setHidden] = useState<ReadonlySet<SeriesKey>>(() => new Set())
+  const toggle = (key: SeriesKey) =>
+    setHidden((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const shown = (key: SeriesKey) => !hidden.has(key)
+  const barShown = (r: DayPoint) => shown(barKindOf(r))
 
   // trục trái (chi trong ngày): chừa ~12% phía trên cho nhãn số; có ngày âm (trả hàng) thì mở xuống dưới 0
   const dayMaxRaw = Math.max(0, ...data.map((r) => Math.max(r.daily ?? 0, r.dayTarget ?? 0))) * 1.12
+  // target âm (Ratio giảm vào ngày nghỉ) không mở trục – vùng xám chặn ở 0 như Excel
   const dayMinRaw = Math.min(0, ...rows.map((r) => r.daily ?? 0))
   const dayStep = niceStep(dayMaxRaw / TICK_INTERVALS)
   const below = dayMinRaw < 0 ? Math.ceil(-dayMinRaw / dayStep) : 0
@@ -152,9 +217,11 @@ export function CostDetailDailyChart({
 
   const lastCumIndex = data.reduce((last, r, i) => (r.cumulative != null ? i : last), -1)
 
-  const renderBarLabel = (props: { x?: unknown; y?: unknown; width?: unknown; height?: unknown; value?: unknown }) => {
+  const renderBarLabel = (props: { x?: unknown; y?: unknown; width?: unknown; height?: unknown; value?: unknown; index?: number }) => {
     const value = typeof props.value === 'number' ? props.value : null
     if (value == null || value === 0) return null
+    const point = props.index != null ? data[props.index] : undefined
+    if (point && !barShown(point)) return null
     const x = Number(props.x) + Number(props.width) / 2
     const y = Number(props.y)
     const h = Number(props.height)
@@ -175,29 +242,30 @@ export function CostDetailDailyChart({
     )
   }
 
-  // Nhãn đường ngang FC / FC+Inven ở mép phải: đường cao hơn → nhãn phía trên, thấp hơn → phía dưới
-  // (2 đường sát nhau không bị đè chữ); viền màu nền để đọc được khi nằm trên vùng target / cột
+  // Nhãn cuối đường lũy kế FC / FC+Inven (ngày cuối tháng = giá trị cả tháng): đường cao hơn → nhãn phía trên,
+  // thấp hơn → phía dưới (2 đường sát nhau không đè chữ); viền màu nền để đọc được khi nằm trên cột
   const fcAbove = fcTgt != null && (fluctTgt == null || fcTgt >= fluctTgt)
-  const refLabel = (text: string, color: string, above: boolean) => (props: { viewBox?: unknown }) => {
-    const box = props.viewBox as { x?: number; y?: number; width?: number } | undefined
-    if (!box) return null
-    return (
-      <text
-        x={(box.x ?? 0) + (box.width ?? 0) - 4}
-        y={(box.y ?? 0) + (above ? -4 : 11)}
-        textAnchor="end"
-        fontSize={10}
-        fontWeight={700}
-        fill={color}
-        stroke={theme.palette.background.paper}
-        strokeWidth={3}
-        paintOrder="stroke"
-        style={TABULAR_NUMS}
-      >
-        {text}
-      </text>
-    )
-  }
+  const lastIndex = data.length - 1
+  const targetEndLabel = (name: string, color: string, above: boolean) =>
+    (props: { x?: unknown; y?: unknown; value?: unknown; index?: number }) => {
+      if (props.index !== lastIndex || typeof props.value !== 'number') return null
+      return (
+        <text
+          x={Number(props.x) - 4}
+          y={Number(props.y) + (above ? -7 : 14)}
+          textAnchor="end"
+          fontSize={10}
+          fontWeight={700}
+          fill={color}
+          stroke={theme.palette.background.paper}
+          strokeWidth={3}
+          paintOrder="stroke"
+          style={TABULAR_NUMS}
+        >
+          {`${name} ${formatNum(props.value)}`}
+        </text>
+      )
+    }
 
   const renderCumLabel = (props: { x?: unknown; y?: unknown; value?: unknown; index?: number }) => {
     if (props.index !== lastCumIndex || typeof props.value !== 'number') return null
@@ -226,7 +294,7 @@ export function CostDetailDailyChart({
 
   const renderTooltip = ({ active, payload }: TooltipContentProps) => {
     const row = active ? (payload?.[0]?.payload as DayPoint | undefined) : undefined
-    if (!row || (row.daily == null && row.cumulative == null)) return null
+    if (!row || (row.daily == null && row.cumulative == null && row.dayTarget == null && row.fluctCum == null)) return null
 
     return (
       <Box
@@ -242,15 +310,21 @@ export function CostDetailDailyChart({
       >
         <Typography sx={{ fontSize: 11.5, fontWeight: 700, mb: 0.25 }}>
           {dayjs(row.date).format('D-MMM-YYYY')}
+          {row.nonWorking && (
+            <Box component="span" sx={{ fontWeight: 500, color: 'text.secondary' }}>
+              {` · ${t.costDetail.chart.nonWorking}`}
+            </Box>
+          )}
         </Typography>
 
         {[
-          { label: t.costDetail.chart.daily, value: row.daily, color: colorOf(row) },
+          ...(row.daily != null ? [{ label: t.costDetail.chart.daily, value: row.daily, color: colorOf(row) }] : []),
           ...(row.dayTarget != null
             ? [{ label: t.costDetail.chart.dayTarget, value: row.dayTarget, color: theme.palette.text.secondary }]
             : []),
-          { label: t.costDetail.chart.cumulative, value: row.cumulative, color: lineColor },
-          { label: t.costDetail.daily.fluct, value: row.fluct, color: fluctColor },
+          ...(row.cumulative != null ? [{ label: t.costDetail.chart.cumulative, value: row.cumulative, color: lineColor }] : []),
+          ...(row.fluctCum != null ? [{ label: t.costDetail.chart.fluctCum, value: row.fluctCum, color: fluctColor }] : []),
+          ...(row.fcCum != null ? [{ label: t.costDetail.chart.fcCum, value: row.fcCum, color: fcColor }] : []),
         ].map((item) => (
           <Box key={item.label} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
             <Box component="span" sx={{ color: item.color, fontWeight: 600 }}>{item.label}</Box>
@@ -267,27 +341,155 @@ export function CostDetailDailyChart({
     )
   }
 
-  const legend = [
+  const legend: { key: SeriesKey; label: string; color: string; kind: 'bar' | 'area' | 'line' | 'dash' }[] = [
     ...(hasTarget
       ? [
-          { label: t.costDetail.chart.underTarget, color: underColor, kind: 'bar' as const },
-          { label: t.costDetail.chart.overTarget, color: overColor, kind: 'bar' as const },
-          { label: t.costDetail.chart.dayTarget, color: targetColor, kind: 'area' as const },
+          { key: 'under' as const, label: t.costDetail.chart.underTarget, color: underColor, kind: 'bar' as const },
+          { key: 'over' as const, label: t.costDetail.chart.overTarget, color: overColor, kind: 'bar' as const },
+          { key: 'target' as const, label: t.costDetail.chart.dayTarget, color: targetColor, kind: 'area' as const },
         ]
-      : [{ label: `${t.costDetail.chart.daily} (${t.costDetail.chart.leftAxis})`, color: barColor, kind: 'bar' as const }]),
-    { label: `${t.costDetail.chart.cumulative} (${t.costDetail.chart.rightAxis})`, color: lineColor, kind: 'line' as const },
-    ...(fcTgt != null ? [{ label: t.costDetail.chart.fc, color: fcColor, kind: 'dash' as const }] : []),
-    ...(fluctTgt != null ? [{ label: t.costDetail.chart.fluct, color: fluctColor, kind: 'dash' as const }] : []),
+      : [{ key: 'daily' as const, label: `${t.costDetail.chart.daily} (${t.costDetail.chart.leftAxis})`, color: barColor, kind: 'bar' as const }]),
+    { key: 'cum', label: `${t.costDetail.chart.cumulative} (${t.costDetail.chart.rightAxis})`, color: lineColor, kind: 'line' },
+    ...(fcTgt != null ? [{ key: 'fc' as const, label: t.costDetail.chart.fcCum, color: fcColor, kind: 'dash' as const }] : []),
+    ...(fluctTgt != null ? [{ key: 'fluct' as const, label: t.costDetail.chart.fluctCum, color: fluctColor, kind: 'line' as const }] : []),
   ]
+
+  // Popover "?" – cách tính từng thành phần, kèm số thật của khung đang xem
+  const help = t.costDetail.help
+  const workingDays = pace?.workingDays ?? data.filter((r) => !r.nonWorking).length
+  // TGT/ngày hiện tại (= các ngày còn lại): FC+Inven mới nhất / số ngày làm việc; ngày đã qua lên xuống theo Ratio
+  const perDay = hasTarget && fluctTgt != null && workingDays > 0 ? fluctTgt / workingDays : null
+  const lastCum = lastCumIndex >= 0 ? data[lastCumIndex].cumulative : null
+
+  // Target tới ngày có actual mới nhất (MTD) – BE tính; BE cũ → lấy điểm lũy kế tại ngày đó
+  const asOfPoint = lastCumIndex >= 0 ? data[lastCumIndex] : null
+  const elapsedDays = pace?.workingDaysElapsed
+    ?? (asOfPoint ? data.slice(0, lastCumIndex + 1).filter((r) => !r.nonWorking).length : 0)
+  const fcMtd = pace ? pace.fcMtd : asOfPoint?.fcCum ?? null
+  const fluctMtd = pace ? pace.fluctMtd : asOfPoint?.fluctCum ?? null
+  const mtdPct = pace?.actVsFluctMtdPct
+    ?? (actMtd != null && fluctMtd != null && fluctMtd > 0 ? (actMtd / fluctMtd) * 100 : null)
+  const mtdOver = mtdPct != null && mtdPct > 100
+
+  // Nhãn "Target ngày x K$/ngày" trong vùng xám giống chú thích "Daily TGT" của Excel: đặt ở ngày làm việc
+  // giữa đoạn còn trống (sau ngày có actual cuối), tránh đè lên cột; tháng đã đủ dữ liệu → không vẽ
+  const targetLabelIndex = (() => {
+    if (perDay == null) return -1
+    const start = lastCumIndex + 2
+    if (data.length - start < 5) return -1
+    const mid = start + Math.floor((data.length - start) / 2)
+    const isFlat = (i: number) => data[i] && !data[i].nonWorking
+      && (!data[i - 1] || !data[i - 1].nonWorking) && (!data[i + 1] || !data[i + 1].nonWorking)
+    for (let k = 0; k < data.length; k++) {
+      for (const i of [mid - k, mid + k]) {
+        if (i >= start && i < data.length && isFlat(i)) return i
+      }
+    }
+    return -1
+  })()
+  const renderTargetLabel = (props: { x?: unknown; y?: unknown; index?: number }) => {
+    if (props.index !== targetLabelIndex || perDay == null) return null
+    return (
+      <text
+        x={Number(props.x)}
+        y={Number(props.y) - 6}
+        textAnchor="middle"
+        fontSize={10.5}
+        fontWeight={700}
+        fill={theme.palette.text.secondary}
+        stroke={theme.palette.background.paper}
+        strokeWidth={3}
+        paintOrder="stroke"
+        style={TABULAR_NUMS}
+      >
+        {t.costDetail.chart.dayTargetValue(formatNum(perDay, 2))}
+      </text>
+    )
+  }
+  const helpItems: CostHelpItem[] = [
+    {
+      key: 'bars',
+      name: help.bars,
+      desc: help.barsDesc,
+      swatch: { kind: 'bars', colors: hasTarget ? [underColor, overColor] : [barColor, barColor] },
+    },
+  ]
+  if (hasTarget && fluctTgt != null && perDay != null) {
+    helpItems.push({
+      key: 'target',
+      name: help.dayTarget,
+      desc: help.dayTargetDesc,
+      calc: help.dayTargetCalc(formatNum(fluctTgt), workingDays, formatNum(perDay, 2)),
+      swatch: { kind: 'area', color: theme.palette.text.secondary },
+    })
+  }
+  helpItems.push({
+    key: 'cum',
+    name: help.cumulative,
+    desc: help.cumulativeDesc,
+    calc: lastCum != null ? help.now(formatNum(lastCum)) : null,
+    swatch: { kind: 'line', color: lineColor },
+  })
+  if (fcTgt != null) {
+    helpItems.push({
+      key: 'fc',
+      name: help.fcCum,
+      desc: help.fcCumDesc,
+      calc: fcMtd != null ? help.mtdCalc(elapsedDays, formatNum(fcMtd), formatNum(fcTgt)) : help.now(formatNum(fcTgt)),
+      swatch: { kind: 'line', color: fcColor, dash: '5 3' },
+    })
+  }
+  if (fluctTgt != null) {
+    helpItems.push({
+      key: 'fluct',
+      name: help.fluctCum,
+      desc: help.fluctCumDesc,
+      calc: fcTgt != null && ratioPct != null
+        ? help.fluctCalc(formatNum(fcTgt), ratioTerm(ratioPct), formatNum(fluctTgt))
+        : help.now(formatNum(fluctTgt)),
+      swatch: { kind: 'line', color: fluctColor },
+    })
+  }
+  if (fluctMtd != null) {
+    helpItems.push({
+      key: 'ratio',
+      name: help.ratio,
+      desc: help.ratioDesc,
+      calc: mtdPct != null && actMtd != null
+        ? help.ratioCalc(formatNum(actMtd), formatNum(fluctMtd), formatNum(mtdPct))
+        : help.mtdCalc(elapsedDays, formatNum(fluctMtd), formatNum(fluctTgt)),
+      swatch: { kind: 'bars', colors: [underColor, overColor] },
+    })
+  }
 
   return (
     <Box>
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', columnGap: 1.25, rowGap: 0.25, mb: 0.25 }}>
         {title && (
-          <Typography sx={{ fontSize: 12.5, fontWeight: 800, mr: 0.5, whiteSpace: 'nowrap' }}>{title}</Typography>
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 0.25, mr: 0.5 }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{title}</Typography>
+            <CostChartHelp title={help.dailyTitle} label={help.button} items={helpItems} footer={help.footer} />
+          </Stack>
         )}
         {legend.map((item) => (
-          <Stack key={item.label} direction="row" sx={{ alignItems: 'center', gap: 0.5 }}>
+          <ButtonBase
+            key={item.key}
+            onClick={() => toggle(item.key)}
+            aria-pressed={shown(item.key)}
+            title={shown(item.key) ? t.costDetail.chart.legendHide : t.costDetail.chart.legendShow}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.5,
+              px: 0.5,
+              mx: -0.5,
+              borderRadius: 1,
+              opacity: shown(item.key) ? 1 : 0.4,
+              transition: 'opacity 120ms',
+              '&:hover': { bgcolor: 'action.hover' },
+              '&.Mui-focusVisible': { outline: `2px solid ${theme.palette.primary.main}` },
+            }}
+          >
             {item.kind === 'bar' ? (
               <Box sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: item.color }} />
             ) : item.kind === 'area' ? (
@@ -305,14 +507,54 @@ export function CostDetailDailyChart({
                 />
               </Box>
             )}
-            <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{item.label}</Typography>
-          </Stack>
+            <Typography
+              sx={{
+                fontSize: 11.5,
+                color: 'text.secondary',
+                textDecoration: shown(item.key) ? 'none' : 'line-through',
+              }}
+            >
+              {item.label}
+            </Typography>
+          </ButtonBase>
         ))}
-        {hint && (
-          <Typography sx={{ ml: 'auto', fontSize: 11, color: 'text.disabled', fontStyle: 'italic' }}>
-            {hint}
-          </Typography>
-        )}
+        {/* Số tới nay (MTD), giống header chart Cost By Day: target tới nay · actual · ratio */}
+        <Stack direction="row" sx={{ ml: 'auto', alignItems: 'center', columnGap: 1.25, flexWrap: 'wrap' }}>
+          {perDay != null && (
+            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', whiteSpace: 'nowrap', ...TABULAR_NUMS }}>
+              {`${t.costDetail.chart.perDay} `}
+              <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>{formatNum(perDay, 2)}</Box>
+            </Typography>
+          )}
+          {fluctMtd != null && (
+            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', whiteSpace: 'nowrap', ...TABULAR_NUMS }}>
+              {`${t.costDetail.chart.fluctMtd} `}
+              <Box component="span" sx={{ fontWeight: 700, color: fluctColor }}>{formatNum(fluctMtd)}</Box>
+            </Typography>
+          )}
+          {actMtd != null && (
+            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', whiteSpace: 'nowrap', ...TABULAR_NUMS }}>
+              {`${t.costDetail.chart.actMtd} `}
+              <Box component="span" sx={{ fontWeight: 700, color: lineColor }}>{formatNum(actMtd)}</Box>
+            </Typography>
+          )}
+          {mtdPct != null && (
+            <Typography
+              title={t.costDetail.chart.ratioHint}
+              sx={{ fontSize: 11.5, color: 'text.secondary', whiteSpace: 'nowrap', ...TABULAR_NUMS }}
+            >
+              {`${t.costDetail.chart.ratio} `}
+              <Box component="span" sx={{ fontWeight: 800, color: mtdOver ? overColor : underColor }}>
+                {`${formatNum(mtdPct)}%`}
+              </Box>
+            </Typography>
+          )}
+          {hint && (
+            <Typography sx={{ fontSize: 11, color: 'text.disabled', fontStyle: 'italic' }}>
+              {hint}
+            </Typography>
+          )}
+        </Stack>
       </Stack>
 
       <Box sx={{ height }}>
@@ -373,7 +615,7 @@ export function CostDetailDailyChart({
               <Area
                 yAxisId="day"
                 type="linear"
-                dataKey="dayTarget"
+                dataKey="dayTargetArea"
                 stroke={targetColor}
                 strokeWidth={1.25}
                 strokeDasharray="3 3"
@@ -381,7 +623,10 @@ export function CostDetailDailyChart({
                 dot={false}
                 activeDot={false}
                 isAnimationActive={false}
-              />
+                hide={!shown('target')}
+              >
+                {shown('target') && <LabelList dataKey="dayTargetArea" content={renderTargetLabel} />}
+              </Area>
             )}
 
             <Bar
@@ -393,27 +638,68 @@ export function CostDetailDailyChart({
               cursor="pointer"
               onClick={(entry) => {
                 const point = entry.payload as DayPoint | undefined
-                if (!point || point.daily == null) return
+                // cột đang ẩn (tắt ở legend) không bấm được
+                if (!point || point.daily == null || !barShown(point)) return
                 onSelectDate(point.date === selectedDate ? null : point.date)
               }}
             >
-              {data.map((r) => (
-                <Cell
-                  key={r.date}
-                  fill={colorOf(r)}
-                  fillOpacity={selectedDate && selectedDate !== r.date ? 0.35 : 0.9}
-                  stroke={
-                    selectedDate === r.date
-                      ? theme.palette.text.primary
-                      : abnormalDays.has(r.date)
-                        ? ABNORMAL_COLOR
-                        : undefined
-                  }
-                  strokeWidth={selectedDate === r.date || abnormalDays.has(r.date) ? 1.5 : 0}
-                />
-              ))}
+              {data.map((r) => {
+                const visible = barShown(r)
+                return (
+                  <Cell
+                    key={r.date}
+                    fill={colorOf(r)}
+                    fillOpacity={!visible ? 0 : selectedDate && selectedDate !== r.date ? 0.35 : 0.9}
+                    stroke={
+                      !visible
+                        ? undefined
+                        : selectedDate === r.date
+                          ? theme.palette.text.primary
+                          : abnormalDays.has(r.date)
+                            ? ABNORMAL_COLOR
+                            : undefined
+                    }
+                    strokeWidth={visible && (selectedDate === r.date || abnormalDays.has(r.date)) ? 1.5 : 0}
+                    cursor={visible ? 'pointer' : 'default'}
+                  />
+                )
+              })}
               <LabelList dataKey="daily" content={renderBarLabel} />
             </Bar>
+
+            {/* FC / FC+Inven lũy kế theo ngày làm việc (ngày nghỉ đi ngang); vẽ trước để actual nằm trên */}
+            {fcTgt != null && (
+              <Line
+                yAxisId="cum"
+                type="linear"
+                dataKey="fcCum"
+                stroke={fcColor}
+                strokeWidth={1.5}
+                strokeDasharray="6 4"
+                dot={false}
+                activeDot={false}
+                isAnimationActive={false}
+                hide={!shown('fc')}
+              >
+                <LabelList dataKey="fcCum" content={targetEndLabel('FC', fcColor, fcAbove)} />
+              </Line>
+            )}
+
+            {fluctTgt != null && (
+              <Line
+                yAxisId="cum"
+                type="linear"
+                dataKey="fluctCum"
+                stroke={fluctColor}
+                strokeWidth={1.75}
+                dot={false}
+                activeDot={{ r: 3 }}
+                isAnimationActive={false}
+                hide={!shown('fluct')}
+              >
+                <LabelList dataKey="fluctCum" content={targetEndLabel('FC+Inven', fluctColor, !fcAbove)} />
+              </Line>
+            )}
 
             <Line
               yAxisId="cum"
@@ -424,31 +710,10 @@ export function CostDetailDailyChart({
               dot={{ r: 2.5, strokeWidth: 0, fill: lineColor }}
               activeDot={{ r: 4 }}
               isAnimationActive={false}
+              hide={!shown('cum')}
             >
               <LabelList dataKey="cumulative" content={renderCumLabel} />
             </Line>
-
-            {fcTgt != null && (
-              <ReferenceLine
-                yAxisId="cum"
-                y={fcTgt}
-                stroke={fcColor}
-                strokeDasharray="8 4"
-                strokeWidth={1.25}
-                label={refLabel(`FC ${formatNum(fcTgt)}`, fcColor, fcAbove)}
-              />
-            )}
-
-            {fluctTgt != null && (
-              <ReferenceLine
-                yAxisId="cum"
-                y={fluctTgt}
-                stroke={fluctColor}
-                strokeDasharray="4 3"
-                strokeWidth={1.25}
-                label={refLabel(`FC+Inven ${formatNum(fluctTgt)}`, fluctColor, !fcAbove)}
-              />
-            )}
           </ComposedChart>
         </ResponsiveContainer>
       </Box>
