@@ -1096,7 +1096,7 @@ export const en = {
             dayTargetValue: (value: string) => `Daily TGT ${value} K$/day`,
             fluctMtd: 'FC+Inven MTD',
             actMtd: 'Act MTD',
-            ratio: 'Ratio',
+            ratio: 'Act / FC+Inven MTD',
             ratioHint: 'Act MTD ÷ FC+Inven MTD (target up to the last working day with data)',
         },
         help: {
@@ -1121,7 +1121,7 @@ export const en = {
             fluctCum: 'FC+Inven cumulative (red line, right axis)',
             fluctCumDesc: 'Running total of the daily target – **the line to compare the blue line with**. Ends at FC+Inven:',
             mtdCalc: (days: number, mtd: string, total: string) => `MTD after ${days} working days = ${mtd} / ${total} K$`,
-            ratio: 'Ratio (Act MTD ÷ FC+Inven MTD)',
+            ratio: 'Act / FC+Inven MTD',
             ratioDesc: 'Actual so far vs the target up to the same day. **Over 100% = ahead of target.**',
             ratioCalc: (act: string, mtd: string, pct: string) => `${act} ÷ ${mtd} = ${pct}%`,
             pl: 'PL Simu',

@@ -30,7 +30,7 @@ interface CostDetailDailyChartProps {
   nonWorkingDays?: string[]
   // target theo ngày làm việc do BE tính (null = BE cũ → FE tự tính từ nonWorkingDays)
   pace?: CostDetailPace | null
-  // Act MTD (KPI) – dòng số "Act MTD / FC+Inven MTD / Ratio" trên chart
+  // Act MTD (KPI) – dòng số "FC+Inven MTD · Act MTD · Act / FC+Inven MTD" trên chart
   actMtd?: number | null
   fcTgt: number | null
   fluctTgt: number | null
@@ -518,7 +518,8 @@ export function CostDetailDailyChart({
             </Typography>
           </ButtonBase>
         ))}
-        {/* Số tới nay (MTD), giống header chart Cost By Day: target tới nay · actual · ratio */}
+        {/* Số tới nay (MTD), giống header chart Cost By Day: target tới nay · actual · Act / FC+Inven MTD
+            (pace.actVsFluctMtdPct – khác "Ratio" điều chỉnh target ở khung bên trái). Mỗi mục nowrap, cả dải wrap. */}
         <Stack direction="row" sx={{ ml: 'auto', alignItems: 'center', columnGap: 1.25, flexWrap: 'wrap' }}>
           {perDay != null && (
             <Typography sx={{ fontSize: 11.5, color: 'text.secondary', whiteSpace: 'nowrap', ...TABULAR_NUMS }}>

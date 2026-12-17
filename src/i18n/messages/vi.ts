@@ -990,7 +990,7 @@ export const vi: Messages = {
             dayTargetValue: (value) => `Target ngày ${value} K$/ngày`,
             fluctMtd: 'FC+Inven MTD',
             actMtd: 'Act MTD',
-            ratio: 'Ratio',
+            ratio: 'Act / FC+Inven MTD',
             ratioHint: 'Act MTD ÷ FC+Inven MTD (target tính đến ngày làm việc có dữ liệu mới nhất)',
         },
         help: {
@@ -1015,7 +1015,7 @@ export const vi: Messages = {
             fluctCum: 'FC+Inven lũy kế (đường đỏ, trục phải)',
             fluctCumDesc: 'Cộng dồn target ngày – **mốc để so với đường xanh**. Cuối tháng = FC+Inven:',
             mtdCalc: (days, mtd, total) => `MTD sau ${days} ngày làm việc = ${mtd} / ${total} K$`,
-            ratio: 'Ratio (Act MTD ÷ FC+Inven MTD)',
+            ratio: 'Act / FC+Inven MTD',
             ratioDesc: 'Actual tới nay so với target tới cùng ngày. **Trên 100% = vượt tiến độ.**',
             ratioCalc: (act, mtd, pct) => `${act} ÷ ${mtd} = ${pct}%`,
             pl: 'PL Simu',
