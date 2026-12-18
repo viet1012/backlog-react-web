@@ -357,8 +357,19 @@ export function CostDetailDailyChart({
   // Popover "?" – cách tính từng thành phần, kèm số thật của khung đang xem
   const help = t.costDetail.help
   const workingDays = pace?.workingDays ?? data.filter((r) => !r.nonWorking).length
-  // TGT/ngày hiện tại (= các ngày còn lại): FC+Inven mới nhất / số ngày làm việc; ngày đã qua lên xuống theo Ratio
-  const perDay = hasTarget && fluctTgt != null && workingDays > 0 ? fluctTgt / workingDays : null
+  // Nhịp chuẩn cả tháng: FC+Inven mới nhất / số ngày làm việc
+  const standardPerDay = hasTarget && fluctTgt != null && workingDays > 0 ? fluctTgt / workingDays : null
+  // TGT/ngày các ngày còn lại (giống BE pace): (FC+Inven − Act MTD) ÷ ngày làm việc còn lại → chi đúng mức này thì
+  // cuối tháng chạm đúng FC+Inven (cuối đường đỏ). Chưa có actual / hết ngày → nhịp chuẩn.
+  const remainingDays = pace
+    ? Math.max(0, pace.workingDays - pace.workingDaysElapsed)
+    : data.slice(lastCumIndex + 1).filter((r) => !r.nonWorking).length
+  const remainingBudget = hasTarget && fluctTgt != null && actMtd != null && lastCumIndex >= 0 && remainingDays > 0
+    ? fluctTgt - actMtd
+    : null
+  const perDay = remainingBudget != null ? Math.max(0, remainingBudget) / remainingDays : standardPerDay
+  // thấp hơn nhịp chuẩn = đã chi lố, phải chi chậm lại → đỏ
+  const perDayBehind = remainingBudget != null && perDay != null && standardPerDay != null && perDay < standardPerDay
   const lastCum = lastCumIndex >= 0 ? data[lastCumIndex].cumulative : null
 
   // Target tới ngày có actual mới nhất (MTD) – BE tính; BE cũ → lấy điểm lũy kế tại ngày đó
@@ -406,6 +417,27 @@ export function CostDetailDailyChart({
       </text>
     )
   }
+  // Số bấm được trong dòng công thức của popover "?" → giải thích số đó lấy từ đâu
+  const term = help.term
+  const asOfDate = asOfPoint ? dayjs(asOfPoint.date).format('DD/MM') : '—'
+  const fluctText = fluctTgt != null ? formatNum(fluctTgt) : ''
+  const fcText = fcTgt != null ? formatNum(fcTgt) : ''
+  const fluctExplain = fluctTgt == null
+    ? ''
+    : fcTgt != null && ratioPct != null
+      ? term.fluctFrom(fluctText, fcText, ratioTerm(ratioPct))
+      : term.fluct(fluctText)
+  const remainingList = data.slice(lastCumIndex + 1).filter((r) => !r.nonWorking).map((r) => dayjs(r.date).format('D'))
+  const remainingExplain = remainingList.length === remainingDays
+    ? term.remainingList(remainingDays, asOfDate, remainingList.join(', '))
+    : term.remaining(remainingDays, asOfDate)
+  const offDays = data.filter((r) => r.nonWorking).length
+  const fluctMtdExplain = fluctMtd == null
+    ? ''
+    : asOfPoint?.fluct != null
+      ? term.fluctMtdFrom(formatNum(fluctMtd), formatNum(asOfPoint.fluct, 2), asOfDate, elapsedDays, workingDays)
+      : term.fluctMtd(formatNum(fluctMtd), asOfDate)
+
   const helpItems: CostHelpItem[] = [
     {
       key: 'bars',
@@ -419,7 +451,26 @@ export function CostDetailDailyChart({
       key: 'target',
       name: help.dayTarget,
       desc: help.dayTargetDesc,
-      calc: help.dayTargetCalc(formatNum(fluctTgt), workingDays, formatNum(perDay, 2)),
+      calc: remainingBudget != null && actMtd != null
+        ? help.allowCalc(formatNum(fluctTgt), formatNum(actMtd), remainingDays, formatNum(perDay, 2))
+        : help.dayTargetCalc(formatNum(fluctTgt), workingDays, formatNum(perDay, 2)),
+      terms: remainingBudget != null && actMtd != null
+        ? [
+            { text: fluctText, explain: fluctExplain },
+            { text: formatNum(actMtd), explain: term.act(formatNum(actMtd), asOfDate) },
+            { text: String(remainingDays), explain: remainingExplain },
+            {
+              text: formatNum(perDay, 2),
+              explain: remainingBudget > 0
+                ? term.perDayLeft(formatNum(perDay, 2), remainingDays, formatNum(actMtd), formatNum(actMtd + perDay * remainingDays))
+                : term.perDayNone(formatNum(actMtd), fluctText),
+            },
+          ]
+        : [
+            { text: fluctText, explain: fluctExplain },
+            { text: String(workingDays), explain: term.workingDays(workingDays, data.length, offDays) },
+            { text: formatNum(perDay, 2), explain: term.perDayStandard(formatNum(perDay, 2)) },
+          ],
       swatch: { kind: 'area', color: theme.palette.text.secondary },
     })
   }
@@ -428,6 +479,7 @@ export function CostDetailDailyChart({
     name: help.cumulative,
     desc: help.cumulativeDesc,
     calc: lastCum != null ? help.now(formatNum(lastCum)) : null,
+    terms: lastCum != null ? [{ text: formatNum(lastCum), explain: term.act(formatNum(lastCum), asOfDate) }] : undefined,
     swatch: { kind: 'line', color: lineColor },
   })
   if (fcTgt != null) {
@@ -436,6 +488,15 @@ export function CostDetailDailyChart({
       name: help.fcCum,
       desc: help.fcCumDesc,
       calc: fcMtd != null ? help.mtdCalc(elapsedDays, formatNum(fcMtd), formatNum(fcTgt)) : help.now(formatNum(fcTgt)),
+      terms: [
+        ...(fcMtd != null
+          ? [
+              { text: String(elapsedDays), explain: term.elapsed(elapsedDays, asOfDate) },
+              { text: formatNum(fcMtd), explain: term.fcMtd(formatNum(fcMtd), fcText, elapsedDays, workingDays) },
+            ]
+          : []),
+        { text: fcText, explain: term.fc(fcText) },
+      ],
       swatch: { kind: 'line', color: fcColor, dash: '5 3' },
     })
   }
@@ -447,6 +508,13 @@ export function CostDetailDailyChart({
       calc: fcTgt != null && ratioPct != null
         ? help.fluctCalc(formatNum(fcTgt), ratioTerm(ratioPct), formatNum(fluctTgt))
         : help.now(formatNum(fluctTgt)),
+      terms: fcTgt != null && ratioPct != null
+        ? [
+            { text: fcText, explain: term.fc(fcText) },
+            { text: ratioTerm(ratioPct), explain: term.ratio(`${formatNum(ratioPct)}%`) },
+            { text: fluctText, explain: term.fluct(fluctText) },
+          ]
+        : [{ text: fluctText, explain: fluctExplain }],
       swatch: { kind: 'line', color: fluctColor },
     })
   }
@@ -458,6 +526,17 @@ export function CostDetailDailyChart({
       calc: mtdPct != null && actMtd != null
         ? help.ratioCalc(formatNum(actMtd), formatNum(fluctMtd), formatNum(mtdPct))
         : help.mtdCalc(elapsedDays, formatNum(fluctMtd), formatNum(fluctTgt)),
+      terms: mtdPct != null && actMtd != null
+        ? [
+            { text: formatNum(actMtd), explain: term.act(formatNum(actMtd), asOfDate) },
+            { text: formatNum(fluctMtd), explain: fluctMtdExplain },
+            { text: formatNum(mtdPct), explain: term.pct(formatNum(mtdPct), formatNum(actMtd), formatNum(fluctMtd)) },
+          ]
+        : [
+            { text: String(elapsedDays), explain: term.elapsed(elapsedDays, asOfDate) },
+            { text: formatNum(fluctMtd), explain: fluctMtdExplain },
+            { text: fluctText, explain: fluctExplain },
+          ],
       swatch: { kind: 'bars', colors: [underColor, overColor] },
     })
   }
@@ -468,7 +547,15 @@ export function CostDetailDailyChart({
         {title && (
           <Stack direction="row" sx={{ alignItems: 'center', gap: 0.25, mr: 0.5 }}>
             <Typography sx={{ fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{title}</Typography>
-            <CostChartHelp title={help.dailyTitle} label={help.button} items={helpItems} footer={help.footer} />
+            <CostChartHelp
+              title={help.dailyTitle}
+              label={help.button}
+              text={help.buttonText}
+              items={helpItems}
+              footer={help.footer}
+              termHint={help.termHint}
+              termTitle={help.termTitle}
+            />
           </Stack>
         )}
         {legend.map((item) => (
@@ -522,9 +609,15 @@ export function CostDetailDailyChart({
             (pace.actVsFluctMtdPct – khác "Ratio" điều chỉnh target ở khung bên trái). Mỗi mục nowrap, cả dải wrap. */}
         <Stack direction="row" sx={{ ml: 'auto', alignItems: 'center', columnGap: 1.25, flexWrap: 'wrap' }}>
           {perDay != null && (
-            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', whiteSpace: 'nowrap', ...TABULAR_NUMS }}>
+            <Typography
+              title={remainingBudget != null ? t.costDetail.chart.allowHint : undefined}
+              sx={{ fontSize: 11.5, color: 'text.secondary', whiteSpace: 'nowrap', ...TABULAR_NUMS }}
+            >
               {`${t.costDetail.chart.perDay} `}
-              <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>{formatNum(perDay, 2)}</Box>
+              <Box component="span" sx={{ fontWeight: 800, color: perDayBehind ? overColor : 'text.primary' }}>
+                {formatNum(perDay, 2)}
+              </Box>
+              {remainingBudget != null && remainingBudget <= 0 && ` (${t.costDetail.chart.allowNone})`}
             </Typography>
           )}
           {fluctMtd != null && (

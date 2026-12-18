@@ -578,7 +578,14 @@ export function CostDetailFocusView({
   const kpi = data?.kpi
   const now = (value: number | null | undefined) => (value != null ? help.now(formatNum(value)) : null)
   const monthHelpItems: CostHelpItem[] = [
-    { key: 'fc', name: help.fc, desc: help.fcDesc, calc: now(kpi?.fc), swatch: { kind: 'line', color: seriesColorOf('fcTgt', dark), dash: '5 3' } },
+    {
+      key: 'fc',
+      name: help.fc,
+      desc: help.fcDesc,
+      calc: now(kpi?.fc),
+      terms: kpi?.fc != null ? [{ text: formatNum(kpi.fc), explain: help.term.fc(formatNum(kpi.fc)) }] : undefined,
+      swatch: { kind: 'line', color: seriesColorOf('fcTgt', dark), dash: '5 3' },
+    },
     {
       key: 'fluct',
       name: help.fluct,
@@ -586,6 +593,15 @@ export function CostDetailFocusView({
       calc: kpi?.fc != null && kpi.fluct != null && kpi.ratioPct != null
         ? help.fluctCalc(formatNum(kpi.fc), ratioTerm(kpi.ratioPct), formatNum(kpi.fluct))
         : now(kpi?.fluct),
+      terms: kpi?.fc != null && kpi.fluct != null && kpi.ratioPct != null
+        ? [
+            { text: formatNum(kpi.fc), explain: help.term.fc(formatNum(kpi.fc)) },
+            { text: ratioTerm(kpi.ratioPct), explain: help.term.ratio(`${formatNum(kpi.ratioPct)}%`) },
+            { text: formatNum(kpi.fluct), explain: help.term.fluct(formatNum(kpi.fluct)) },
+          ]
+        : kpi?.fluct != null
+          ? [{ text: formatNum(kpi.fluct), explain: help.term.fluct(formatNum(kpi.fluct)) }]
+          : undefined,
       swatch: { kind: 'line', color: seriesColorOf('fluctTgt', dark) },
     },
     { key: 'pl', name: help.pl, desc: help.plDesc, calc: now(parentChart?.plTgt), swatch: { kind: 'line', color: seriesColorOf('plTgt', dark) } },
@@ -751,7 +767,14 @@ export function CostDetailFocusView({
             <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
               {/* "?" góc phải trên vùng chart (chỗ trống, không đè nhãn giá trị ở mép phải) */}
               <Box sx={{ position: 'absolute', top: 2, right: 4, zIndex: 2 }}>
-                <CostChartHelp title={help.monthTitle} label={help.button} items={monthHelpItems} footer={help.footer} />
+                <CostChartHelp
+                  title={help.monthTitle}
+                  label={help.button}
+                  items={monthHelpItems}
+                  footer={help.footer}
+                  termHint={help.termHint}
+                  termTitle={help.termTitle}
+                />
               </Box>
               <Box sx={{ position: { md: 'absolute' }, inset: 0 }}>
                 <CostChartCard
