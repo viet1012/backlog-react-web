@@ -1192,9 +1192,8 @@ export const en = {
                 `Act MTD also includes ${value} K$ of shared allocation (F2 / HT2 / HT-G) and adjustments – not listed as transactions.`,
             empty: 'No transactions',
             otNone: 'OT has no transaction details',
-            returnRow: 'Returned',
-            fullyReturned: 'All returned',
-            partlyReturned: (returned: string, issued: string) => `Returned ${returned}/${issued}`,
+            returnRow: 'Stock return',
+            partlyReturned: (returned: string, issued: string) => `Returned to stock ${returned}/${issued}`,
             returnTooltip: (issued: string, issuedK: string, returned: string, returnedK: string, netK: string) =>
                 `This issue: ${issued} (${issuedK} K$), returned to stock ${returned} (${returnedK} K$) → actually used ${netK} K$. The return row sits right below; the pair is ranked by the amount actually used.`,
             returnRowTooltip: (returned: string, returnedK: string, issued: string) =>

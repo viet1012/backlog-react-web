@@ -1086,9 +1086,8 @@ export const vi: Messages = {
                 `Act MTD còn gồm ${value} K$ phân bổ chung (F2 / HT2 / HT-G) và điều chỉnh – không có dòng giao dịch.`,
             empty: 'Không có giao dịch',
             otNone: 'OT không có chi tiết giao dịch',
-            returnRow: 'Đã trả hết',
-            fullyReturned: 'Đã xuất -> Đã trả',
-            partlyReturned: (returned, issued) => `Đã trả ${returned}/${issued}`,
+            returnRow: 'Trả kho',
+            partlyReturned: (returned, issued) => `Đã trả kho ${returned}/${issued}`,
             returnTooltip: (issued, issuedK, returned, returnedK, netK) =>
                 `Dòng xuất này: ${issued} (${issuedK} K$), đã trả kho ${returned} (${returnedK} K$) → thực dùng ${netK} K$. Dòng trả kho nằm ngay bên dưới; cặp này được xếp theo số tiền thực dùng.`,
             returnRowTooltip: (returned, returnedK, issued) =>

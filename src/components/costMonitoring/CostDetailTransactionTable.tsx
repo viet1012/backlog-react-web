@@ -131,7 +131,8 @@ function qtyText(value: number | null, unit: string | null) {
 }
 
 // Nhãn nhỏ cạnh tên vật tư: BE ghép mỗi dòng trả kho với 1 dòng xuất (cặp), số trong badge là của cặp
-//   dòng trả kho → "Trả kho"; dòng xuất được ghép → "Đã trả hết" (xám) / "Đã trả 1/2 ST" (cam)
+//   dòng xuất → "Đã trả kho 2/2 ST" (xanh, trả hết) / "Đã trả kho 1/2 ST" (cam, trả một phần)
+//   dòng trả kho lẻ (không ghép được dòng xuất) → "Trả kho"; dòng trả đã ghép thì không hiện nhãn
 function ReturnBadge({ tx, isReturnRow }: { tx: CostDetailTransaction; isReturnRow: boolean }) {
   const { t } = useI18n()
   const labels = t.costDetail.tx
@@ -151,33 +152,39 @@ function ReturnBadge({ tx, isReturnRow }: { tx: CostDetailTransaction; isReturnR
       ? labels.returnRowTooltip(qtyText(Math.abs(tx.qty ?? 0), tx.qtyUnit), formatNum(Math.abs(tx.amountK ?? 0), 3), qtyText(r.issuedQty, tx.qtyUnit))
       : labels.returnUnmatchedTooltip(qtyText(Math.abs(tx.qty ?? 0), tx.qtyUnit), formatNum(Math.abs(tx.amountK ?? 0), 3))
 
+  // "Đã trả kho 1/2 ST": số trả không kèm đơn vị, số xuất kèm đơn vị
   const label = isReturnRow
     ? labels.returnRow
-    : r.fullyReturned
-      ? labels.fullyReturned
-      : labels.partlyReturned(
-          r.returnedQty == null ? '–' : formatNum(r.returnedQty, r.returnedQty % 1 === 0 ? 0 : 2),
-          qtyText(r.issuedQty, tx.qtyUnit),
-        )
+    : labels.partlyReturned(
+        r.returnedQty == null ? '–' : formatNum(r.returnedQty, r.returnedQty % 1 === 0 ? 0 : 2),
+        qtyText(r.issuedQty, tx.qtyUnit),
+      )
 
-  const tone = isReturnRow ? 'error' : r.fullyReturned ? 'default' : 'warning'
+  // nền nhạt + chữ đậm màu cho dễ đọc: trả một phần = cam, trả hết = xanh, dòng trả lẻ = đỏ
+  const tone = isReturnRow ? 'error' : r.fullyReturned ? 'info' : 'warning'
 
   return (
     <Tooltip arrow title={tooltip}>
       <Chip
         size="small"
-        variant="outlined"
-        color={tone}
         icon={<UndoRoundedIcon />}
         label={label}
-        sx={{
-          ml: 0.75,
-          height: 18,
-          fontSize: 10.5,
-          fontWeight: 700,
-          verticalAlign: 'text-bottom',
-          '& .MuiChip-label': { px: 0.6 },
-          '& .MuiChip-icon': { fontSize: 12, ml: 0.5, mr: -0.25 },
+        sx={(theme) => {
+          const main = theme.palette[tone].main
+          const dark = theme.palette.mode === 'dark'
+          const text = dark ? theme.palette[tone].light : theme.palette[tone].dark
+          return {
+            ml: 0.75,
+            height: 20,
+            fontSize: 11,
+            fontWeight: 800,
+            verticalAlign: 'text-bottom',
+            color: text,
+            bgcolor: alpha(main, dark ? 0.22 : 0.14),
+            border: `1px solid ${alpha(main, 0.5)}`,
+            '& .MuiChip-label': { px: 0.7 },
+            '& .MuiChip-icon': { fontSize: 13, ml: 0.5, mr: -0.25, color: text },
+          }
         }}
       />
     </Tooltip>
@@ -696,7 +703,8 @@ export function CostDetailTransactionTable({
                     />
                   )}
                   {tx.name ?? '–'}
-                  {tx.returns && <ReturnBadge tx={tx} isReturnRow={isReturnRow} />}
+                  {/* chỉ dòng xuất mang nhãn "Đã trả kho x/y"; dòng trả đã ghép cặp (↳) không cần nhãn */}
+                  {tx.returns && !pair?.joined && <ReturnBadge tx={tx} isReturnRow={isReturnRow} />}
                 </TableCell>
                 {optionalColumns.map((c) => (
                   <TableCell key={c.key} sx={{ ...cellSx, wordBreak: 'break-word' }}>
