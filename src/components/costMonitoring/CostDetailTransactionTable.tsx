@@ -131,7 +131,7 @@ function qtyText(value: number | null, unit: string | null) {
 }
 
 // Nhãn nhỏ cạnh tên vật tư: BE ghép mỗi dòng trả kho với 1 dòng xuất (cặp), số trong badge là của cặp
-//   dòng xuất → "Đã trả kho 2/2 ST" (xanh, trả hết) / "Đã trả kho 1/2 ST" (cam, trả một phần)
+//   dòng xuất → "Đã trả kho 2/2 ST" / "Đã trả kho 1/2 ST" (xanh)
 //   dòng trả kho lẻ (không ghép được dòng xuất) → "Trả kho"; dòng trả đã ghép thì không hiện nhãn
 function ReturnBadge({ tx, isReturnRow }: { tx: CostDetailTransaction; isReturnRow: boolean }) {
   const { t } = useI18n()
@@ -160,8 +160,8 @@ function ReturnBadge({ tx, isReturnRow }: { tx: CostDetailTransaction; isReturnR
         qtyText(r.issuedQty, tx.qtyUnit),
       )
 
-  // nền nhạt + chữ đậm màu cho dễ đọc: trả một phần = cam, trả hết = xanh, dòng trả lẻ = đỏ
-  const tone = isReturnRow ? 'error' : r.fullyReturned ? 'info' : 'warning'
+  // nền nhạt + chữ đậm màu cho dễ đọc: dòng xuất (trả một phần / trả hết) = xanh, dòng trả lẻ = đỏ
+  const tone = isReturnRow ? 'error' : 'info'
 
   return (
     <Tooltip arrow title={tooltip}>
@@ -686,9 +686,9 @@ export function CostDetailTransactionTable({
                   sx={(theme) => ({
                     ...cellSx,
                     whiteSpace: 'nowrap',
-                    // vạch nhóm: xám = trả hết, cam = trả một phần
+                    // vạch nhóm: xám = trả hết, xanh = trả một phần
                     boxShadow: tx.returns
-                      ? `inset 3px 0 0 ${tx.returns.fullyReturned ? theme.palette.text.disabled : theme.palette.warning.main}`
+                      ? `inset 3px 0 0 ${tx.returns.fullyReturned ? theme.palette.text.disabled : theme.palette.info.main}`
                       : undefined,
                   })}
                 >
