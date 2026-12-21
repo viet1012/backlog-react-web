@@ -10,6 +10,7 @@ import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import UndoRoundedIcon from '@mui/icons-material/UndoRounded'
+import SubdirectoryArrowRightRoundedIcon from '@mui/icons-material/SubdirectoryArrowRightRounded'
 import {
   Alert,
   Box,
@@ -87,6 +88,38 @@ const ROWS_PER_PAGE_OPTIONS = [25, 50, 100, 200, 500, 1000]
 const SEARCH_DEBOUNCE_MS = 300
 const cellSx = { ...TABULAR_NUMS, fontSize: 12.5, py: 0.375, px: 1 } as const
 const headSx = { ...cellSx, py: 0.5, fontWeight: 700, whiteSpace: 'nowrap', bgcolor: 'background.paper' } as const
+
+function isReturnTx(tx: CostDetailTransaction) {
+  return tx.returns != null && tx.amountK != null && tx.amountK < 0
+}
+
+// Vị trí 1 dòng trong cặp xuất – trả kho (BE xếp dòng trả ngay dưới dòng xuất được ghép)
+interface PairInfo {
+  // số thứ tự cặp trong trang – để tô nền xen kẽ
+  group: number
+  // dòng trả nằm dưới dòng xuất của nó (vẽ mũi tên ↳)
+  joined: boolean
+  // dòng cuối của cặp (kẻ đậm bên dưới)
+  last: boolean
+}
+
+// Dòng xuất có trả kho mở 1 cặp; các dòng trả liền sau cùng mã vật tư thuộc cặp đó; dòng trả không ghép được = cặp riêng
+function pairLayout(items: CostDetailTransaction[]): (PairInfo | null)[] {
+  const result: (PairInfo | null)[] = []
+  let group = 0
+  items.forEach((tx, i) => {
+    if (!tx.returns) {
+      result.push(null)
+      return
+    }
+    const prev = i > 0 ? result[i - 1] : null
+    const joined = isReturnTx(tx) && prev != null && items[i - 1].code === tx.code
+    if (!joined) group += 1
+    if (prev && joined) prev.last = false
+    result.push({ group, joined, last: true })
+  })
+  return result
+}
 
 function costCenterText(tx: CostDetailTransaction) {
   return tx.costCenterName ?? tx.costCenter
@@ -218,10 +251,35 @@ function SortHead({ label, tooltip, dir, onToggle }: {
           component="button"
           type="button"
           onClick={onToggle}
-          sx={{ ...headButtonSx, justifyContent: 'flex-end', color: dir ? 'primary.main' : 'text.primary' }}
+          sx={{
+            ...headButtonSx,
+            justifyContent: 'flex-end',
+            gap: 0.4,
+            color: dir ? 'primary.main' : 'text.primary',
+            ...(dir ? {} : { '&:hover .head-icon': { opacity: 1, color: 'primary.main' } }),
+          }}
         >
-          <Icon className="head-icon" sx={{ fontSize: dir ? 14 : 15, opacity: dir ? 1 : 0.4 }} />
           {label}
+          {/* sau chữ giống cột lọc ▾; đang sort → mũi tên trắng trên nền xanh tròn, chưa sort → ⇅ xám rõ */}
+          <Box
+            component="span"
+            className="head-icon"
+            sx={(theme) => ({
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 16,
+              height: 16,
+              borderRadius: '50%',
+              flexShrink: 0,
+              transition: theme.transitions.create(['opacity', 'color', 'background-color']),
+              ...(dir
+                ? { color: theme.palette.primary.contrastText, bgcolor: theme.palette.primary.main }
+                : { color: theme.palette.text.secondary, opacity: 0.75 }),
+            })}
+          >
+            <Icon sx={{ fontSize: dir ? 12 : 16 }} />
+          </Box>
         </Box>
       </Tooltip>
     </TableCell>
@@ -300,7 +358,8 @@ export function CostDetailTransactionTable({
     query ? openFilter?.key ?? null : null,
   )
 
-  const items = data?.items ?? []
+  const items = useMemo(() => data?.items ?? [], [data])
+  const pairs = useMemo(() => pairLayout(items), [items])
   const total = data?.totalElements ?? 0
   const totalAmountK = data?.totalAmountK ?? null
   // phân bổ chung chỉ có nghĩa với cả kỳ, không lọc
@@ -567,7 +626,17 @@ export function CostDetailTransactionTable({
             </TableRow>
           </TableHead>
 
-          <TableBody>
+          <TableBody
+            sx={(theme) => {
+              // rê chuột 1 dòng của cặp → sáng cả cặp (dòng trên / dòng dưới liền kề)
+              const hoverBg = alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.22 : 0.12)
+              return {
+                '& tr[data-pair-next]:has(+ tr:hover) > td, & tr[data-pair-next]:hover + tr > td, & tr[data-pair]:hover > td': {
+                  bgcolor: hoverBg,
+                },
+              }
+            }}
+          >
             {items.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={colCount} align="center" sx={{ ...cellSx, py: 2, color: 'text.secondary' }}>
@@ -576,14 +645,35 @@ export function CostDetailTransactionTable({
               </TableRow>
             ) : items.map((tx, index) => {
               // vật tư có trả kho: dòng xuất trả hết → mờ + gạch số tiền; dòng nhóm có vạch màu bên trái
-              const isReturnRow = tx.returns != null && tx.amountK != null && tx.amountK < 0
+              const isReturnRow = isReturnTx(tx)
               const fullyReturnedIssue = tx.returns?.fullyReturned === true && !isReturnRow
+              const pair = pairs[index]
               return (
               // BE không có id → khóa theo vị trí trong trang
               <TableRow
                 key={`${page}-${index}`}
                 hover
-                sx={fullyReturnedIssue ? { '& td': { color: 'text.secondary' } } : undefined}
+                data-pair={pair ? '' : undefined}
+                data-pair-next={pair && !pair.last ? '' : undefined}
+                sx={(theme) => {
+                  const dark = theme.palette.mode === 'dark'
+                  // cặp xen kẽ 2 nền; trong cặp nét đứt mờ, hết cặp kẻ đậm → mắt gom 2 dòng thành 1 khối
+                  return {
+                    '& > td': {
+                      color: fullyReturnedIssue ? 'text.secondary' : undefined,
+                      bgcolor: !pair
+                        ? undefined
+                        : pair.group % 2
+                          ? alpha(theme.palette.primary.main, dark ? 0.1 : 0.045)
+                          : alpha(theme.palette.text.primary, dark ? 0.06 : 0.03),
+                      borderBottom: !pair
+                        ? undefined
+                        : pair.last
+                          ? `2px solid ${alpha(theme.palette.text.primary, dark ? 0.3 : 0.22)}`
+                          : `1px dashed ${alpha(theme.palette.text.primary, 0.12)}`,
+                    },
+                  }
+                }}
               >
                 <TableCell
                   sx={(theme) => ({
@@ -599,6 +689,12 @@ export function CostDetailTransactionTable({
                 </TableCell>
                 <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>{tx.code ?? '–'}</TableCell>
                 <TableCell sx={{ ...cellSx, wordBreak: 'break-word', minWidth: 160 }}>
+                  {pair?.joined && (
+                    <SubdirectoryArrowRightRoundedIcon
+                      aria-hidden
+                      sx={{ fontSize: 15, color: 'text.disabled', mr: 0.4, verticalAlign: 'text-bottom' }}
+                    />
+                  )}
                   {tx.name ?? '–'}
                   {tx.returns && <ReturnBadge tx={tx} isReturnRow={isReturnRow} />}
                 </TableCell>

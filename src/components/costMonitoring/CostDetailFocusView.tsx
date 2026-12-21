@@ -537,13 +537,17 @@ export function CostDetailFocusView({
 
   const abnormalDays = useMemo(() => findAbnormalDays(data?.daily ?? []), [data])
 
+  // phóng to khung phải (chart ngày + giao dịch): ẩn cột trái; Esc thu nhỏ trước, lần sau mới về lưới
+  const [wide, setWide] = useState(false)
+
   // Esc → về lưới 9 chart; mũi tên → đổi khung (bỏ qua khi đang gõ)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || ignoreKey(event.target, event.key)) return
 
       if (event.key === 'Escape') {
-        onClose()
+        if (wide) setWide(false)
+        else onClose()
         return
       }
 
@@ -567,7 +571,7 @@ export function CostDetailFocusView({
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [target, onClose, onSelectTarget])
+  }, [target, onClose, onSelectTarget, wide])
 
   const parentChart = charts.find((c) => c.div === target.div && c.chart === target.chart)
   const isOt = target.chart === 'OT'
@@ -651,10 +655,13 @@ export function CostDetailFocusView({
             abnormalDays={abnormalDays}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
-            height={170}
-            title={focus.child}
+            // phóng to → chart cao hơn, bảng giao dịch vẫn giãn phần còn lại
+            height={wide ? 250 : 170}
             // OT không có giao dịch → không gợi ý "bấm để lọc"
             hint={isOt ? undefined : t.costDetail.chart.hint}
+            title={focus.child}
+            onZoom={() => setWide((w) => !w)}
+            zoomed={wide}
           />
         </Box>
 
@@ -746,13 +753,16 @@ export function CostDetailFocusView({
           minHeight: 0,
           display: 'grid',
           gap: 1,
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(360px, 4fr) minmax(0, 8fr)' },
-          gridTemplateRows: { xs: 'auto auto', md: 'minmax(0, 1fr)' },
+          // phóng to → khung phải chiếm hết chiều ngang (cột trái ẩn nhưng giữ trạng thái)
+          gridTemplateColumns: wide
+            ? 'minmax(0, 1fr)'
+            : { xs: 'minmax(0, 1fr)', md: 'minmax(360px, 4fr) minmax(0, 8fr)' },
+          gridTemplateRows: wide ? 'minmax(0, 1fr)' : { xs: 'auto auto', md: 'minmax(0, 1fr)' },
           overflowY: { xs: 'auto', md: 'visible' },
         }}
       >
         {/* ===== Trái: khung cha ===== */}
-        <Box sx={{ ...paneSx, p: 1.25, gap: 1.25, overflowY: 'auto' }}>
+        <Box sx={{ ...paneSx, p: 1.25, gap: 1.25, overflowY: 'auto', ...(wide ? { display: 'none' } : {}) }}>
           <FrameSwitcher chartMonth={chartMonth} charts={charts} target={target} onSelect={onSelectTarget} onPrefetch={onPrefetchTarget} />
 
           {data ? (

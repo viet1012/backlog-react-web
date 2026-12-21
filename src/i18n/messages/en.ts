@@ -1089,6 +1089,8 @@ export const en = {
             underTarget: 'Within target',
             nonWorking: 'Day off',
             legendHide: 'Click to hide on the chart',
+            zoom: 'Expand panel (chart + transactions)',
+            unzoom: 'Collapse panel',
             legendShow: 'Click to show again',
             fcCum: 'FC cumulative',
             fluctCum: 'FC+Inven cumulative',

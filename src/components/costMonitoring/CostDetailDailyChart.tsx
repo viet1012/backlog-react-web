@@ -1,4 +1,6 @@
-import { Box, ButtonBase, Stack, Typography, useTheme } from '@mui/material'
+import CloseFullscreenRoundedIcon from '@mui/icons-material/CloseFullscreenRounded'
+import OpenInFullRoundedIcon from '@mui/icons-material/OpenInFullRounded'
+import { Box, ButtonBase, IconButton, Stack, Tooltip as MuiTooltip, Typography, useTheme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
@@ -45,6 +47,9 @@ interface CostDetailDailyChartProps {
   hint?: string
   // tiêu đề nằm cùng dòng legend (tiết kiệm chiều cao)
   title?: string
+  // có → nút phóng to / thu nhỏ cạnh tiêu đề (mở rộng cả khung chi tiết)
+  onZoom?: () => void
+  zoomed?: boolean
 }
 
 const ABNORMAL_COLOR = '#F59E0B'
@@ -159,6 +164,8 @@ export function CostDetailDailyChart({
   height = 190,
   hint,
   title,
+  onZoom,
+  zoomed = false,
 }: CostDetailDailyChartProps) {
   const { t } = useI18n()
   const theme = useTheme()
@@ -543,7 +550,9 @@ export function CostDetailDailyChart({
 
   return (
     <Box>
-      <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', columnGap: 1.25, rowGap: 0.25, mb: 0.25 }}>
+      {/* header: tiêu đề + legend + số MTD (wrap) · nút phóng to cố định góc phải */}
+      <Stack direction="row" sx={{ alignItems: 'flex-start', gap: 1, mb: 0.25 }}>
+      <Stack direction="row" sx={{ flex: 1, minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: 1.25, rowGap: 0.25 }}>
         {title && (
           <Stack direction="row" sx={{ alignItems: 'center', gap: 0.25, mr: 0.5 }}>
             <Typography sx={{ fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{title}</Typography>
@@ -649,6 +658,32 @@ export function CostDetailDailyChart({
             </Typography>
           )}
         </Stack>
+      </Stack>
+      {onZoom && (
+        <MuiTooltip title={zoomed ? t.costDetail.chart.unzoom : t.costDetail.chart.zoom} arrow>
+          <IconButton
+            size="small"
+            aria-label={zoomed ? t.costDetail.chart.unzoom : t.costDetail.chart.zoom}
+            onClick={(e) => {
+              // vùng chart bấm được (lọc ngày) → không để click lan ra
+              e.stopPropagation()
+              onZoom()
+            }}
+            sx={(theme) => ({
+              flexShrink: 0,
+              p: 0.4,
+              borderRadius: '50%',
+              color: 'primary.main',
+              bgcolor: alpha(theme.palette.primary.main, 0.1),
+              '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.2) },
+            })}
+          >
+            {zoomed
+              ? <CloseFullscreenRoundedIcon sx={{ fontSize: 15 }} />
+              : <OpenInFullRoundedIcon sx={{ fontSize: 15 }} />}
+          </IconButton>
+        </MuiTooltip>
+      )}
       </Stack>
 
       <Box sx={{ height }}>
