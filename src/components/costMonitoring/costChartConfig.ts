@@ -40,8 +40,9 @@ export const COST_SERIES: CostSeriesConfig[] = [
   { key: 'fcTgt', label: 'FC', color: '#595959', darkColor: '#A6A6A6', strokeWidth: 1.5, dash: '8 4' },
   { key: 'actMtd', label: 'Actual (MTD)', color: '#4472C4', darkColor: '#6F9BEA', strokeWidth: 2.5 },
   { key: 'estMtd', label: 'Estimate (MTD)', color: '#4472C4', darkColor: '#6F9BEA', strokeWidth: 1.5, dash: '4 3' },
-  { key: 'plTgt', label: 'PL Simu', color: '#70AD47', strokeWidth: 2.5 },
-  { key: 'fluctTgt', label: 'FC+Inven', color: '#C00000', darkColor: '#FF5C5C', strokeWidth: 2.5 },
+  // PL Simu đỏ, FC+Inven xanh lá (đổi chỗ so với Excel gốc theo yêu cầu)
+  { key: 'plTgt', label: 'PL Simu', color: '#C00000', darkColor: '#FF5C5C', strokeWidth: 2.5 },
+  { key: 'fluctTgt', label: 'FC+Inven', color: '#70AD47', darkColor: '#8BC867', strokeWidth: 2.5 },
 ]
 
 // Badge trạng thái dạng pill: nền nhạt + viền + chữ màu (không nền đặc)

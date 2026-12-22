@@ -10,7 +10,7 @@ const COLORS = {
   watch: { light: '#D97706', dark: '#FBBF24' },
   ok: { light: '#16A34A', dark: '#4ADE80' },
   actual: { light: '#4472C4', dark: '#6F9BEA' },
-  fluct: { light: '#C00000', dark: '#FF5C5C' },
+  fluct: { light: '#70AD47', dark: '#8BC867' },
   fc: { light: '#595959', dark: '#A6A6A6' },
   neutral: { light: '#64748B', dark: '#94A3B8' },
 }

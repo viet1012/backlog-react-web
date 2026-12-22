@@ -367,7 +367,7 @@ export function CostDetailDailyChart({
   // Nhịp chuẩn cả tháng: FC+Inven mới nhất / số ngày làm việc
   const standardPerDay = hasTarget && fluctTgt != null && workingDays > 0 ? fluctTgt / workingDays : null
   // TGT/ngày các ngày còn lại (giống BE pace): (FC+Inven − Act MTD) ÷ ngày làm việc còn lại → chi đúng mức này thì
-  // cuối tháng chạm đúng FC+Inven (cuối đường đỏ). Chưa có actual / hết ngày → nhịp chuẩn.
+  // cuối tháng chạm đúng FC+Inven (cuối đường FC+Inven lũy kế). Chưa có actual / hết ngày → nhịp chuẩn.
   const remainingDays = pace
     ? Math.max(0, pace.workingDays - pace.workingDaysElapsed)
     : data.slice(lastCumIndex + 1).filter((r) => !r.nonWorking).length

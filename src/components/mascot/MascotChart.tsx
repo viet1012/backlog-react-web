@@ -20,9 +20,10 @@ import type { AssistantChart, AssistantChartSeries, AssistantSeriesKind } from '
 const KIND_COLORS: Record<AssistantSeriesKind, { light: string; dark: string; dash?: string; width: number }> = {
   actual: { light: '#4472C4', dark: '#6F9BEA', width: 2.25 },
   estimate: { light: '#4472C4', dark: '#6F9BEA', dash: '4 3', width: 1.5 },
-  target: { light: '#C00000', dark: '#FF5C5C', width: 2 },
+  // target = FC+Inven → xanh lá như chart Cost Monitoring
+  target: { light: '#70AD47', dark: '#8BC867', width: 2 },
   fc: { light: '#595959', dark: '#A6A6A6', dash: '8 4', width: 1.25 },
-  limit: { light: '#70AD47', dark: '#8BC867', width: 2 },
+  limit: { light: '#C00000', dark: '#FF5C5C', width: 2 },
   neutral: { light: '#1976D2', dark: '#64B5F6', width: 2 },
 }
 const OVER_COLOR = { light: '#DC2626', dark: '#F87171' }
