@@ -79,6 +79,8 @@ export interface AssistantCard {
   /** cầu nối Fluct → (± target) → FC → (± so với FC) → Dự báo */
   bridge: { label: string; value: number; kind: 'base' | 'delta' | 'total' }[]
   unit: string
+  /** câu "vì sao": nguyên nhân bằng lời, phần đóng góp lớn trước (có thể có **in đậm**) */
+  reasons: string[]
 }
 
 const CARD_TONES: readonly AssistantCardTone[] = ['over', 'watch', 'ok']
@@ -134,6 +136,9 @@ function readCard(value: unknown): AssistantCard | undefined {
     budget,
     bridge,
     unit: readString(record, 'unit') ?? '',
+    reasons: Array.isArray(record.reasons)
+      ? record.reasons.filter((r): r is string => typeof r === 'string' && r.trim() !== '')
+      : [],
   }
 }
 

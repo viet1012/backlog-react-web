@@ -67,6 +67,32 @@ export function MascotCard({ card }: { card: AssistantCard }) {
         {renderBold(card.headline)}
       </Typography>
 
+      {/* "Vì sao": nguyên nhân bằng lời, đánh số theo mức đóng góp */}
+      {card.reasons.length > 0 && (
+        <Box sx={{ mt: 1, px: 1.25, py: 1, borderRadius: 1.5, bgcolor: 'background.paper', border: 1, borderColor: alpha(accent, 0.25) }}>
+          <Typography sx={{ fontSize: 11.5, fontWeight: 800, color: 'text.secondary', mb: 0.5 }}>
+            {language === 'en' ? 'Why' : 'Nguyên nhân'}
+          </Typography>
+          <Box component="ol" sx={{ m: 0, pl: 2.25, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+            {card.reasons.map((reason, i) => (
+              <Box
+                component="li"
+                key={i}
+                sx={{
+                  fontSize: 13,
+                  lineHeight: 1.45,
+                  ...TABULAR,
+                  '&::marker': { fontWeight: 800, color: accent },
+                  '& strong': { fontWeight: 800 },
+                }}
+              >
+                {renderBold(reason)}
+              </Box>
+            ))}
+          </Box>
+        </Box>
+      )}
+
       {card.chips.length > 0 && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
           {card.chips.map((chip) => {
