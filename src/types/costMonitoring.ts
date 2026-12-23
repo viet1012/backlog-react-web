@@ -174,7 +174,8 @@ export interface CostDetailResponse {
     monthClosed: boolean
     kpi: CostDetailKpi
     daily: CostDetailDailyRow[]
-    transactions: CostDetailTransactionPage
+    // null = chưa tải (KPI / chart hiện trước, bảng tải riêng – useCostMonitoringDetail)
+    transactions: CostDetailTransactionPage | null
     // ngày nhà máy nghỉ cả tháng ("YYYY-MM-DD"); rỗng = coi mọi ngày là ngày làm việc
     nonWorkingDays: string[]
     // target phân bổ theo ngày làm việc (BE); null = BE cũ chưa trả
@@ -268,6 +269,24 @@ export interface CostOtStatusResponse {
     unit: string
     shareImportEnabled: boolean
     rows: CostOtStatusRow[]
+}
+
+// GET /api/cost-monitoring/ot/hours?div=PR&month=yyyy-MM – giờ OT theo ngày (view HR),
+// độc lập với Actual OT (K$) nạp từ Excel
+export interface CostOtHoursResponse {
+    // ngày đầu / cuối có số; null = tháng này không có số.
+    // firstDate sau ngày 1 → nguồn chỉ có một phần tháng
+    firstDate: string | null
+    lastDate: string | null
+    totalHours: number | null
+    // trung bình các ngày có OT > 0
+    avgHours: number | null
+    days: CostOtHoursDay[]
+}
+
+export interface CostOtHoursDay {
+    date: string
+    hours: number
 }
 
 // '' = Latest (không gửi simuWeek)

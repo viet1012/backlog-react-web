@@ -3,7 +3,7 @@ import OpenInFullRoundedIcon from '@mui/icons-material/OpenInFullRounded'
 import { Box, ButtonBase, IconButton, Stack, Tooltip as MuiTooltip, Typography, useTheme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import dayjs from 'dayjs'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   Area,
   Bar,
@@ -19,8 +19,8 @@ import {
 import { ResponsiveContainer } from '../common/StableResponsiveContainer'
 import type { TooltipContentProps } from 'recharts'
 import type { CostDetailDailyRow, CostDetailPace } from '../../types/costMonitoring'
-import { TABULAR_NUMS, seriesColorOf } from './costChartConfig'
-import { formatNum, ratioTerm } from './costDetailUtils'
+import { OT_AXIS_WIDTH, TABULAR_NUMS, seriesColorOf } from './costChartConfig'
+import { TICK_INTERVALS, formatNum, niceScale, niceStep, ratioTerm } from './costDetailUtils'
 import { CostChartHelp, type CostHelpItem } from './CostChartHelp'
 import { useI18n } from '../../i18n/useI18n'
 
@@ -41,12 +41,16 @@ interface CostDetailDailyChartProps {
   abnormalDays: Set<string>
   selectedDate: string | null
   onSelectDate: (date: string | null) => void
-  // chiều cao vùng vẽ (px)
-  height?: number
+  // chiều cao vùng vẽ (px); 'fill' = giãn hết khung cha (khung cha là flex column)
+  height?: number | 'fill'
+  // có → ghi đơn vị trên số của 2 trục (vd "K$"), dùng khi đặt cạnh chart khác đơn vị
+  axisUnit?: string
+  // rê chuột cùng ngày với chart khác có cùng syncId
+  syncId?: string
   // gợi ý nhỏ bên phải legend (vd "Bấm cột để lọc giao dịch")
   hint?: string
   // tiêu đề nằm cùng dòng legend (tiết kiệm chiều cao)
-  title?: string
+  title?: ReactNode
   // có → nút phóng to / thu nhỏ cạnh tiêu đề (mở rộng cả khung chi tiết)
   onZoom?: () => void
   zoomed?: boolean
@@ -57,24 +61,6 @@ const ABNORMAL_COLOR = '#F59E0B'
 // thành phần bật / tắt được qua legend
 type SeriesKey = 'daily' | 'under' | 'over' | 'target' | 'cum' | 'fc' | 'fluct'
 const NO_DAYS: string[] = []
-// số khoảng chia trên 0 – 2 trục cùng số khoảng để lưới khớp nhau
-const TICK_INTERVALS = 4
-
-// bước chia "tròn" (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10^n) đủ phủ raw
-function niceStep(raw: number): number {
-  if (!(raw > 0)) return 1
-  const p = 10 ** Math.floor(Math.log10(raw))
-  const n = raw / p
-  const m = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((c) => n <= c) ?? 10
-  return m * p
-}
-
-// thang chia đều: [min, max] + ticks; below = số khoảng dưới 0
-function niceScale(maxRaw: number, below: number) {
-  const step = niceStep(maxRaw / TICK_INTERVALS)
-  const ticks = Array.from({ length: TICK_INTERVALS + below + 1 }, (_, i) => (i - below) * step)
-  return { step, domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks }
-}
 
 interface DayPoint extends Omit<CostDetailDailyRow, 'date'> {
   date: string
@@ -162,6 +148,8 @@ export function CostDetailDailyChart({
   selectedDate,
   onSelectDate,
   height = 190,
+  axisUnit,
+  syncId,
   hint,
   title,
   onZoom,
@@ -183,6 +171,10 @@ export function CostDetailDailyChart({
     () => buildFullMonth(rows, month, fcTgt, fluctTgt, nonWorkingDays, pace),
     [rows, month, fcTgt, fluctTgt, nonWorkingDays, pace],
   )
+  const fill = height === 'fill'
+  // dấu cách không ngắt: Recharts xuống dòng nhãn trục ở dấu cách thường
+  const unitSuffix = axisUnit ? `\u00A0${axisUnit}` : ''
+  const axisWidth = axisUnit ? OT_AXIS_WIDTH : 44
   const hasTarget = data.some((r) => r.dayTarget != null)
 
   // loại cột: so với target ngày (không có target → 1 loại chung)
@@ -316,7 +308,7 @@ export function CostDetailDailyChart({
         }}
       >
         <Typography sx={{ fontSize: 11.5, fontWeight: 700, mb: 0.25 }}>
-          {dayjs(row.date).format('D-MMM-YYYY')}
+          {dayjs(row.date).format('DD/MM/YYYY')}
           {row.nonWorking && (
             <Box component="span" sx={{ fontWeight: 500, color: 'text.secondary' }}>
               {` · ${t.costDetail.chart.nonWorking}`}
@@ -549,13 +541,15 @@ export function CostDetailDailyChart({
   }
 
   return (
-    <Box>
+    <Box sx={fill ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : undefined}>
       {/* header: tiêu đề + legend + số MTD (wrap) · nút phóng to cố định góc phải */}
       <Stack direction="row" sx={{ alignItems: 'flex-start', gap: 1, mb: 0.25 }}>
       <Stack direction="row" sx={{ flex: 1, minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: 1.25, rowGap: 0.25 }}>
         {title && (
           <Stack direction="row" sx={{ alignItems: 'center', gap: 0.25, mr: 0.5 }}>
-            <Typography sx={{ fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{title}</Typography>
+            {typeof title === 'string'
+              ? <Typography sx={{ fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{title}</Typography>
+              : title}
             <CostChartHelp
               title={help.dailyTitle}
               label={help.button}
@@ -686,10 +680,12 @@ export function CostDetailDailyChart({
       )}
       </Stack>
 
-      <Box sx={{ height }}>
+      <Box sx={fill ? { flex: 1, minHeight: 0, position: 'relative' } : { height }}>
+        <Box sx={fill ? { position: 'absolute', inset: 0 } : { height: '100%' }}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={data}
+            syncId={syncId}
             margin={{ top: 14, right: 0, bottom: 0, left: 0 }}
             barCategoryGap="10%"
           >
@@ -708,11 +704,11 @@ export function CostDetailDailyChart({
             <YAxis
               yAxisId="day"
               orientation="left"
-              width={44}
+              width={axisWidth}
               domain={dayScale.domain}
               ticks={dayScale.ticks}
               interval={0}
-              tickFormatter={(v: number) => formatNum(v, Number.isInteger(dayScale.step) ? 0 : 1)}
+              tickFormatter={(v: number) => `${formatNum(v, Number.isInteger(dayScale.step) ? 0 : 1)}${unitSuffix}`}
               tick={axisTick}
               tickLine={false}
               axisLine={false}
@@ -722,12 +718,12 @@ export function CostDetailDailyChart({
             <YAxis
               yAxisId="cum"
               orientation="right"
-              width={44}
+              width={axisWidth}
               domain={cumScale.domain}
               ticks={cumScale.ticks}
               interval={0}
               // phần dưới 0 chỉ để khớp lưới với trục trái
-              tickFormatter={(v: number) => (v < 0 ? '' : v.toFixed(0))}
+              tickFormatter={(v: number) => (v < 0 ? '' : `${v.toFixed(0)}${unitSuffix}`)}
               tick={axisTick}
               tickLine={false}
               axisLine={false}
@@ -845,6 +841,7 @@ export function CostDetailDailyChart({
             </Line>
           </ComposedChart>
         </ResponsiveContainer>
+        </Box>
       </Box>
     </Box>
   )

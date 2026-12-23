@@ -460,6 +460,8 @@ export function CostMonitoringPage({
             }
             loading={detail.loading}
             error={detail.error}
+            transactionsError={detail.transactionsError}
+            refreshKey={refreshKey}
             onSelectTarget={setDetailTarget}
             onPrefetchTarget={prefetchDetail}
             // lỗi tải chi tiết: "Thử lại" = nút ↻ (tải lại chart + chi tiết khung đang xem)

@@ -44,6 +44,34 @@ export function formatNum(value: number | null | undefined, digits = 1) {
   })
 }
 
+// số khoảng chia trên 0 – 2 trục cùng số khoảng để lưới khớp nhau
+export const TICK_INTERVALS = 4
+
+// bước chia "tròn" (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10^n) đủ phủ raw
+export function niceStep(raw: number): number {
+  if (!(raw > 0)) return 1
+  const p = 10 ** Math.floor(Math.log10(raw))
+  const n = raw / p
+  const m = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((c) => n <= c) ?? 10
+  return m * p
+}
+
+// thang chia đều: [min, max] + ticks; below = số khoảng dưới 0
+export function niceScale(maxRaw: number, below = 0) {
+  const step = niceStep(maxRaw / TICK_INTERVALS)
+  const ticks = Array.from({ length: TICK_INTERVALS + below + 1 }, (_, i) => (i - below) * step)
+  return { step, domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks }
+}
+
+// số lẻ ít nhất để ghi đúng bước chia (0.2 → 1, 0.05 → 2, 0.015 → 3)
+export function stepDigits(step: number): number {
+  for (let digits = 0; digits < 3; digits++) {
+    const scaled = step * 10 ** digits
+    if (Math.abs(scaled - Math.round(scaled)) < 1e-6) return digits
+  }
+  return 3
+}
+
 // Ratio % → vế "± x%" trong FC × (1 ± Ratio): -14.1 → "− 14.1%", 5 → "+ 5.0%"
 export function ratioTerm(ratioPct: number): string {
   return `${ratioPct < 0 ? '−' : '+'} ${formatNum(Math.abs(ratioPct))}%`

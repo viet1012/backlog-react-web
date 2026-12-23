@@ -13,6 +13,7 @@ import {
 
 import type {
     CostDiv,
+    CostOtHoursResponse,
     CostOtImportResult,
     CostOtImportSummary,
     CostOtStatusResponse,
@@ -375,6 +376,9 @@ async function fetchDetail(
         chart: target.chart,
         page: String(query.page),
         size: String(query.size),
+        // BE trả KPI / chart ngay, không chờ truy vấn giao dịch. BE cũ bỏ qua tham số này
+        // và trả kèm transactions như trước → FE dùng luôn, không gọi lần 2.
+        transactions: 'false',
     })
 
     if (simuWeek) params.set('simuWeek', simuWeek)
@@ -425,7 +429,7 @@ export async function getCostMonitoringDetail(
         monthClosed: result.monthClosed === true,
         kpi: mapKpi(result.kpi),
         daily: mapDaily(result.daily),
-        transactions: mapTransactionPage(result.transactions),
+        transactions: isRecord(result.transactions) ? mapTransactionPage(result.transactions) : null,
         nonWorkingDays: Array.isArray(result.nonWorkingDays)
             ? (result.nonWorkingDays as unknown[]).map(date).filter((d): d is string => d != null)
             : [],
@@ -792,6 +796,35 @@ export async function getOtStatus(
         unit: text(result.unit) ?? 'K$',
         shareImportEnabled: result.shareImportEnabled === true,
         rows: result.rows.filter(isRecord).flatMap(mapOtStatusRow),
+    }
+}
+
+
+// =========================================================
+// GIỜ OT THEO NGÀY – /ot/hours, month dạng "2026-12"
+// =========================================================
+
+export async function getCostOtHours(
+    month: string,
+    div: CostDiv,
+    signal?: AbortSignal,
+): Promise<CostOtHoursResponse> {
+    const result = await getJson(`${API_URL}/ot/hours?${new URLSearchParams({ div, month })}`, signal)
+
+    if (!isRecord(result) || !Array.isArray(result.days)) {
+        throw new Error('Invalid Cost Monitoring OT hours response')
+    }
+
+    return {
+        firstDate: date(result.firstDate),
+        lastDate: date(result.lastDate),
+        totalHours: num(result.totalHours),
+        avgHours: num(result.avgHours),
+        days: result.days.filter(isRecord).flatMap((d) => {
+            const day = date(d.date)
+            const hours = num(d.hours)
+            return day && hours != null ? [{ date: day, hours }] : []
+        }),
     }
 }
 

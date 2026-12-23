@@ -1075,6 +1075,20 @@ export const en = {
             none: 'No forecast',
         },
         noActual: 'No actual for this frame yet – only targets are available.',
+        otMoney: 'OT cost by day',
+        otHours: {
+            title: 'OT hours by day',
+            day: 'OT hours',
+            unit: 'Kh',
+            exact: (hours: string) => `${hours} hours`,
+            until: (day: string) => `to ${day}`,
+            avg: 'Average / day',
+            avgHint: 'Total OT hours ÷ days with OT. 1 Kh = 1,000 hours.',
+            avgShort: (hours: string) => `Avg ${hours}`,
+            partial: (day: string) => `Source only has data from ${day}`,
+            empty: 'No OT hours for this month yet',
+            loadFailed: 'Could not load OT hours',
+        },
         chart: {
             title: 'By day',
             daily: 'Daily spend',
@@ -1191,7 +1205,6 @@ export const en = {
             allocation: (value: string) =>
                 `Act MTD also includes ${value} K$ of shared allocation (F2 / HT2 / HT-G) and adjustments – not listed as transactions.`,
             empty: 'No transactions',
-            otNone: 'OT has no transaction details',
             returnRow: 'Stock return',
             partlyReturned: (returned: string, issued: string) => `Returned to stock ${returned}/${issued}`,
             returnTooltip: (issued: string, issuedK: string, returned: string, returnedK: string, netK: string) =>
@@ -1562,7 +1575,7 @@ export const en = {
         faq: [
             {
                 q: 'Why does an OT chart have no Actual line?',
-                a: 'Actual OT is loaded from the OT Excel file by an admin ("Load OT" button). Months not loaded yet show "No actual yet" with only the target and plan. OT has no transaction details – the detail panel shows KPI and the daily chart only.',
+                a: 'Actual OT is loaded from the OT Excel file by an admin ("Load OT" button). Months not loaded yet show "No actual yet" with only the target and plan. OT has no transaction details – the detail panel shows KPI, the daily spend chart and the daily OT hours chart.',
             },
             {
                 q: 'Why is there no green line (FC+Inven) yet?',

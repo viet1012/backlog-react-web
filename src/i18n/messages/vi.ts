@@ -969,6 +969,20 @@ export const vi: Messages = {
             none: 'Chưa có dự báo',
         },
         noActual: 'Khung này chưa có actual – mới chỉ có chỉ tiêu.',
+        otMoney: 'Tiền OT theo ngày',
+        otHours: {
+            title: 'Giờ OT theo ngày',
+            day: 'Giờ OT',
+            unit: 'Kh',
+            exact: (hours) => `${hours} giờ`,
+            until: (day) => `tới ${day}`,
+            avg: 'Trung bình / ngày',
+            avgHint: 'Tổng giờ OT ÷ số ngày có OT. 1 Kh = 1.000 giờ.',
+            avgShort: (hours) => `TB ${hours}`,
+            partial: (day) => `Nguồn chỉ có số từ ${day}`,
+            empty: 'Chưa có số giờ OT cho tháng này',
+            loadFailed: 'Không tải được giờ OT',
+        },
         chart: {
             title: 'Theo ngày',
             daily: 'Chi trong ngày',
@@ -1085,7 +1099,6 @@ export const vi: Messages = {
             allocation: (value) =>
                 `Act MTD còn gồm ${value} K$ phân bổ chung (F2 / HT2 / HT-G) và điều chỉnh – không có dòng giao dịch.`,
             empty: 'Không có giao dịch',
-            otNone: 'OT không có chi tiết giao dịch',
             returnRow: 'Trả kho',
             partlyReturned: (returned, issued) => `Đã trả kho ${returned}/${issued}`,
             returnTooltip: (issued, issuedK, returned, returnedK, netK) =>
@@ -1452,7 +1465,7 @@ export const vi: Messages = {
         faq: [
             {
                 q: 'Vì sao chart OT có tháng không có đường Actual?',
-                a: 'Actual OT được admin nạp từ file Excel OT (nút "Nạp OT"). Tháng chưa nạp hiện "Chưa có actual", chỉ xem được target và kế hoạch. OT không có chi tiết giao dịch – panel chi tiết chỉ có KPI và biểu đồ theo ngày.',
+                a: 'Actual OT được admin nạp từ file Excel OT (nút "Nạp OT"). Tháng chưa nạp hiện "Chưa có actual", chỉ xem được target và kế hoạch. OT không có chi tiết giao dịch – panel chi tiết có KPI, biểu đồ chi theo ngày và biểu đồ giờ OT theo ngày.',
             },
             {
                 q: 'Vì sao chưa có đường xanh lá (FC+Inven)?',

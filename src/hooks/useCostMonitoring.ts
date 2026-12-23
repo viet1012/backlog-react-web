@@ -2,12 +2,14 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import type {
   CostDetailResponse,
   CostDetailTarget,
   CostDetailTransactionPage,
+  CostDiv,
   CostPlWeeksResponse,
   CostSimuWeek,
 } from '../types/costMonitoring'
@@ -18,6 +20,7 @@ import {
   getCostTransactionsPage,
   getCostMonitoringMonths,
   getCostMonitoringPlWeeks,
+  getCostOtHours,
   toApiMonth,
   type CostTxFacetColumn,
   type CostTxFacets,
@@ -52,7 +55,6 @@ function loadDetail(
   signal: AbortSignal,
   force: boolean,
 ) {
-  // trang giao dịch đầu (cả kỳ) đi kèm luôn → không gọi API lần 2 khi vừa mở
   return getCostMonitoringDetail(
     toApiMonth(month),
     target,
@@ -63,7 +65,32 @@ function loadDetail(
   )
 }
 
-/** Tải trước detail 1 khung vào cache (rê chuột lên chart / ô chọn khung) */
+// Trang giao dịch đầu (cả kỳ) tải riêng sau KPI / chart: truy vấn này chậm nhất, không để cả khung chờ nó.
+// null = không cần tải (OT / chưa có Actual, hoặc BE cũ đã trả kèm trong /detail).
+// Không phụ thuộc tuần PL Simu → đổi tuần dùng lại cache.
+function txKey(detail: CostDetailResponse | null, dataVersion: number) {
+  if (!detail?.asOfDate || detail.transactions) return null
+  return `${DETAIL_CACHE_PREFIX}tx|${detail.div}|${detail.chart}|${detail.asOfDate}|v${dataVersion}`
+}
+
+function loadFirstTransactions(detail: CostDetailResponse, signal: AbortSignal) {
+  const to = detail.asOfDate!
+  return getCostTransactionsPage(
+    detail,
+    { from: `${to.slice(0, 7)}-01`, to, q: '', sort: null, filters: {} },
+    0,
+    COST_TX_DEFAULT_PAGE_SIZE,
+    signal,
+  )
+}
+
+// Actual − tổng trực tiếp (phân bổ chung), 2 chữ số – cùng cách tính với BE khi trả kèm trong /detail
+function withAllocation(page: CostDetailTransactionPage, actMtd: number | null): CostDetailTransactionPage {
+  if (actMtd == null || page.totalAmountK == null) return page
+  return { ...page, allocationK: Math.round((actMtd - page.totalAmountK) * 100) / 100 }
+}
+
+/** Tải trước detail 1 khung vào cache (rê chuột lên chart / ô chọn khung): KPI / chart, rồi bảng giao dịch */
 export function prefetchCostDetail(
   month: string | null,
   target: CostDetailTarget,
@@ -77,22 +104,39 @@ export function prefetchCostDetail(
   // thật sự mở phải xếp hàng sau (trình duyệt ~6 kết nối / server, BE xử lý nặng).
   if (isQueryInFlight(DETAIL_CACHE_PREFIX)) return
 
-  prefetchQuery(
-    detailKey(month, target, simuWeek, dataVersion),
+  const key = detailKey(month, target, simuWeek, dataVersion)
+
+  const prefetchTransactions = () => {
+    const detail = readQueryCache<CostDetailResponse>(key)?.data ?? null
+    const nextKey = txKey(detail, dataVersion)
+    if (!detail || !nextKey || isQueryInFlight(DETAIL_CACHE_PREFIX)) return
+    prefetchQuery(nextKey, (signal) => loadFirstTransactions(detail, signal), DETAIL_FRESH_MS)
+  }
+
+  const pending = prefetchQuery(
+    key,
     (signal) => loadDetail(month, target, simuWeek, signal, false),
     DETAIL_FRESH_MS,
   )
+
+  if (pending) void pending.then(prefetchTransactions)
+  else prefetchTransactions()
 }
 
 // Đổi khung liên tục (phím mũi tên) → chỉ gọi API cho khung dừng lại ≥ delay ms.
-// Khung đã có cache thì đổi ngay. (useCachedQuery không hủy request nên phải chặn từ đầu.)
+// Lần đổi đầu (mở khung, bấm 1 lần) và khung đã có cache thì đổi ngay, không chờ.
+// (useCachedQuery không hủy request nên phải chặn từ đầu.)
 function useSettledKey(key: string | null, delay = 250) {
   const [settled, setSettled] = useState(key)
+  const lastChange = useRef(0)
   const immediate = key === null || readQueryCache(key) !== undefined
 
   useEffect(() => {
     if (immediate || key === settled) return
-    const timer = window.setTimeout(() => setSettled(key), delay)
+    const now = Date.now()
+    const rapid = now - lastChange.current < delay
+    lastChange.current = now
+    const timer = window.setTimeout(() => setSettled(key), rapid ? delay : 0)
     return () => window.clearTimeout(timer)
   }, [key, settled, immediate, delay])
 
@@ -135,11 +179,70 @@ export function useCostMonitoringDetail(
 
   // dữ liệu của khung khác (đang tải / đang chờ khung mới) → không hiện để tránh nhầm số
   const waiting = key !== wantedKey
+  const detail = query.stale || waiting ? null : query.data
+
+  // ---------- bảng giao dịch: tải sau, KPI / chart không phải chờ ----------
+  const wantedTxKey = txKey(detail, dataVersion)
+  const settledTxKey = useSettledKey(wantedTxKey)
+  // đang chờ đổi khung → không giữ key cũ (loader đọc `detail` của khung hiện tại)
+  const txReady = wantedTxKey !== null && settledTxKey === wantedTxKey
+  const tx = useCachedQuery<CostDetailTransactionPage>(
+    txReady ? wantedTxKey : null,
+    (signal) => loadFirstTransactions(detail!, signal),
+    {
+      refreshKey: detailRefresh,
+      freshMs: DETAIL_FRESH_MS,
+      fallbackError: () => getMessages().costDetail.loadFailed,
+    },
+  )
+  const transactions = txReady && !tx.stale ? tx.data : null
+
+  // giữ nguyên object khi chỉ KPI tải lại ngầm → bảng không nhảy về trang đầu
+  const actMtd = detail?.kpi.actMtd ?? null
+  const firstPage = useMemo(
+    () => (transactions ? withAllocation(transactions, actMtd) : null),
+    [transactions, actMtd],
+  )
+  const data = useMemo<CostDetailResponse | null>(
+    () => (detail && firstPage ? { ...detail, transactions: firstPage } : detail),
+    [detail, firstPage],
+  )
+
   return {
-    data: query.stale || waiting ? null : query.data,
-    loading: query.loading || waiting,
+    data,
+    // bấm ↻: mờ cả khung tới khi bảng cũng mới; lần đầu thì chỉ bảng hiện skeleton
+    loading: query.loading || waiting || (transactions !== null && tx.loading),
     error: waiting ? null : query.error,
+    // lỗi riêng của bảng giao dịch (KPI / chart vẫn hiện)
+    transactionsError: txReady ? tx.error : null,
   }
+}
+
+
+// ---------- giờ OT theo ngày của 1 bộ phận (chart dưới "Chi tiết theo ngày" của khung OT) ----------
+export function useCostOtHours(
+  // "2026.12" hoặc "2026-12"
+  month: string,
+  div: CostDiv,
+  refreshKey = 0,
+) {
+  // nút "Thử lại" khi lỗi
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+
+  const apiMonth = toApiMonth(month)
+  const query = useCachedQuery(
+    `cost:ot-hours:${apiMonth}|${div}`,
+    (signal) => getCostOtHours(apiMonth, div, signal),
+    {
+      refreshKey: refreshKey + attempt,
+      freshMs: DETAIL_FRESH_MS,
+      fallbackError: () => getMessages().costDetail.otHours.loadFailed,
+    },
+  )
+
+  // số của bộ phận / tháng khác → không hiện để tránh nhầm
+  return { data: query.stale ? null : query.data, loading: query.loading, error: query.error, retry }
 }
 
 

@@ -31,6 +31,8 @@ import { useHoverIntent } from '../../hooks/useHoverIntent'
 import { CostChartCard } from './CostChartCard'
 import { CostDetailDailyChart } from './CostDetailDailyChart'
 import { CostDetailTransactionTable } from './CostDetailTransactionTable'
+import { CostOtHoursChart } from './CostOtHoursChart'
+import { CostOtPanel, CostOtPanelTitle } from './CostOtPanel'
 import {
   COST_COLUMNS,
   COST_ROWS,
@@ -64,6 +66,10 @@ interface CostDetailFocusViewProps {
   forecast: CostChartForecast | null
   loading: boolean
   error: string | null
+  // lỗi riêng của bảng giao dịch (tải sau KPI / chart)
+  transactionsError?: string | null
+  // nút ↻ của trang – tải lại giờ OT
+  refreshKey: number
   onSelectTarget: (target: CostDetailTarget) => void
   // rê chuột lên ô chọn khung → tải trước detail khung đó
   onPrefetchTarget?: (target: CostDetailTarget) => void
@@ -479,6 +485,9 @@ function EmptyBox({ text, minHeight }: { text: string; minHeight: number }) {
 }
 
 
+// 2 chart của khung OT (tiền / giờ) hiện tooltip cùng ngày với nhau
+const OT_SYNC_ID = 'cost-ot'
+
 const paneSx = {
   minWidth: 0,
   minHeight: 0,
@@ -518,6 +527,8 @@ export function CostDetailFocusView({
   forecast,
   loading,
   error,
+  transactionsError,
+  refreshKey,
   onSelectTarget,
   onPrefetchTarget,
   onRetry,
@@ -625,6 +636,35 @@ export function CostDetailFocusView({
     : undefined
 
   // ===== Bên phải: chi tiết (con) – chart cố định, bảng giao dịch giãn hết phần còn lại =====
+  const dailyChartProps = (detail: CostDetailResponse) => ({
+    rows: detail.daily,
+    month: detail.month,
+    nonWorkingDays: detail.nonWorkingDays,
+    pace: detail.pace,
+    actMtd: detail.kpi.actMtd,
+    fcTgt: detail.kpi.fc,
+    fluctTgt: detail.kpi.fluct,
+    ratioPct: detail.kpi.ratioPct,
+    abnormalDays,
+    selectedDate,
+    onSelectDate: setSelectedDate,
+    onZoom: () => setWide((w) => !w),
+    zoomed: wide,
+  })
+
+  // Khung OT không có giao dịch → giờ OT theo ngày thay cho bảng giao dịch
+  const otHours = isOt && data && (
+    <CostOtHoursChart
+      month={data.month}
+      div={target.div}
+      refreshKey={refreshKey}
+      nonWorkingDays={data.nonWorkingDays}
+      selectedDate={selectedDate}
+      onSelectDate={setSelectedDate}
+      syncId={OT_SYNC_ID}
+    />
+  )
+
   let childBody: ReactNode
   if (!data && loading) {
     childBody = (
@@ -636,52 +676,73 @@ export function CostDetailFocusView({
   } else if (!data) {
     childBody = error ? <Alert severity="error" action={retryAction}>{error}</Alert> : null
   } else if (!hasActual(data.kpi)) {
-    childBody = <EmptyBox text={t.costDetail.noActual} minHeight={160} />
+    childBody = (
+      <Stack sx={{ gap: 1.5, flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <EmptyBox text={t.costDetail.noActual} minHeight={160} />
+        {/* giờ OT lấy từ nguồn khác nên có thể có trước Actual OT */}
+        {otHours}
+      </Stack>
+    )
   } else {
     childBody = (
       <Stack sx={{ gap: 1, flex: 1, minHeight: 0, opacity: loading ? 0.6 : 1, transition: 'opacity 120ms' }}>
         {error && <Alert severity="error" action={retryAction} sx={{ py: 0, flexShrink: 0 }}>{error}</Alert>}
 
-        <Box sx={{ flexShrink: 0 }}>
-          <CostDetailDailyChart
-            rows={data.daily}
-            month={data.month}
-            nonWorkingDays={data.nonWorkingDays}
-            pace={data.pace}
-            actMtd={data.kpi.actMtd}
-            fcTgt={data.kpi.fc}
-            fluctTgt={data.kpi.fluct}
-            ratioPct={data.kpi.ratioPct}
-            abnormalDays={abnormalDays}
-            selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
-            // phóng to → chart cao hơn, bảng giao dịch vẫn giãn phần còn lại
-            height={wide ? 250 : 170}
-            // OT không có giao dịch → không gợi ý "bấm để lọc"
-            hint={isOt ? undefined : t.costDetail.chart.hint}
-            title={focus.child}
-            onZoom={() => setWide((w) => !w)}
-            zoomed={wide}
-          />
-        </Box>
+        {isOt ? (
+          <Stack sx={{ gap: 1, flex: 1, minHeight: 0, overflowY: 'auto' }}>
+            <CostOtPanel>
+              <CostDetailDailyChart
+                {...dailyChartProps(data)}
+                height="fill"
+                axisUnit="K$"
+                syncId={OT_SYNC_ID}
+                title={
+                  <CostOtPanelTitle
+                    kind="money"
+                    title={t.costDetail.otMoney}
+                    value={formatNum(data.kpi.actMtd)}
+                    unit="K$"
+                    until={data.asOfDate ? t.costDetail.otHours.until(dayjs(data.asOfDate).format('DD/MM')) : null}
+                  />
+                }
+              />
+            </CostOtPanel>
+            {otHours}
+          </Stack>
+        ) : (
+          <>
+            <Box sx={{ flexShrink: 0 }}>
+              <CostDetailDailyChart
+                {...dailyChartProps(data)}
+                // phóng to → chart cao hơn, bảng giao dịch vẫn giãn phần còn lại
+                height={wide ? 250 : 170}
+                hint={t.costDetail.chart.hint}
+                title={focus.child}
+              />
+            </Box>
 
-        <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          {isOt ? (
-            <EmptyBox text={t.costDetail.tx.otNone} minHeight={56} />
-          ) : (
-            <CostDetailTransactionTable
-              // đổi khung → bỏ từ khóa / lọc cột của khung cũ
-              key={`${target.div}|${target.chart}`}
-              target={target}
-              initial={data.transactions}
-              filterDate={selectedDate}
-              onClearFilter={() => setSelectedDate(null)}
-              exportName={`cost_${data.div}_${data.chart.replace('&', '')}_${data.month.replace('.', '-')}`}
-              title={t.costDetail.tx.title}
-              fill
-            />
-          )}
-        </Box>
+            <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              {data.transactions ? (
+                <CostDetailTransactionTable
+                  // đổi khung → bỏ từ khóa / lọc cột của khung cũ
+                  key={`${target.div}|${target.chart}`}
+                  target={target}
+                  initial={data.transactions}
+                  filterDate={selectedDate}
+                  onClearFilter={() => setSelectedDate(null)}
+                  exportName={`cost_${data.div}_${data.chart.replace('&', '')}_${data.month.replace('.', '-')}`}
+                  title={t.costDetail.tx.title}
+                  fill
+                />
+              ) : transactionsError ? (
+                <Alert severity="error" action={retryAction}>{transactionsError}</Alert>
+              ) : (
+                // KPI + chart đã có, bảng giao dịch còn đang tải
+                <Skeleton variant="rounded" sx={{ flex: 1, minHeight: 200 }} />
+              )}
+            </Box>
+          </>
+        )}
       </Stack>
     )
   }

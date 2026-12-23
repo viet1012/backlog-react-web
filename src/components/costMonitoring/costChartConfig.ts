@@ -67,6 +67,15 @@ export const STATUS_BADGE_DARK_FG: Record<CostBadgeLevel, string> = {
 export const PACE_AHEAD_BADGE = { bg: '#FFF7ED', fg: '#C2410C' }
 export const PACE_AHEAD_BADGE_DARK_FG = '#FB923C'
 
+// Giờ OT: tím xám – khác màu chart K$ nhưng không nổi hơn chart tiền; đủ đậm để số trắng trên cột đọc được (≥ 4.5:1)
+export const OT_HOURS_COLOR = {
+  light: { bar: '#7C6BB5', barText: '#FFFFFF', icon: '#7C6BB5' },
+  dark: { bar: '#6A5CA0', barText: '#FFFFFF', icon: '#A99BD8' },
+}
+
+// Bề rộng trục Y có kèm đơn vị; 2 chart tiền / giờ dùng chung để cột ngày thẳng hàng
+export const OT_AXIS_WIDTH = 52
+
 export const TABULAR_NUMS = { fontVariantNumeric: 'tabular-nums' } as const
 
 export function seriesColor(series: CostSeriesConfig, dark: boolean) {
