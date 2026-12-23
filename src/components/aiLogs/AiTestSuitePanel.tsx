@@ -36,13 +36,14 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material'
-import { alpha, keyframes } from '@mui/material/styles'
+import { alpha, keyframes, type Theme } from '@mui/material/styles'
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined'
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded'
 import ClearAllRoundedIcon from '@mui/icons-material/ClearAllRounded'
 import PlaylistAddRoundedIcon from '@mui/icons-material/PlaylistAddRounded'
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ChangeEvent, MouseEvent } from 'react'
 import { SIMU_WEEK_OPTIONS } from '../costMonitoring/costChartConfig'
 import { MascotMarkdown } from '../mascot/MascotMarkdown'
 import { errorDetail, notify } from '../common/notify'
@@ -56,6 +57,7 @@ import {
 import {
   DEFAULT_TEST_SCREEN_KEY,
   type AiTestCase,
+  type AiTestMode,
   type AiTestRun,
   type AiTestVerdict,
 } from '../../types/aiTestSuite'
@@ -65,14 +67,55 @@ import type { Messages } from '../../i18n/i18nContext'
 import { useI18n } from '../../i18n/useI18n'
 import { AiTestCaseDialog } from './AiTestCaseDialog'
 import { TABULAR_NUMS, formatDateTime, formatSec } from './aiLogsUtils'
+import { formatCaseNumbers, parseCaseNumbers } from './aiTestSelection'
 import { BUILTIN_SUITES, CUSTOM_SUITE_ID, suiteOf } from './aiTestSuiteRegistry'
-import { drawerLabel, groupCases, isCostScreen, isOverLimit } from './aiTestUtils'
+import {
+  drawerLabel,
+  engineOf,
+  groupCases,
+  isCostScreen,
+  isOverLimit,
+  resolveMonthVars,
+  type AiTestEngineKey,
+} from './aiTestUtils'
 
-const cellSx = { ...TABULAR_NUMS, fontSize: 12.5, py: 0.75, px: 1, verticalAlign: 'top' } as const
+// lineHeight chung cho mọi cột → STT, câu hỏi, kỳ vọng, kết quả thẳng hàng dòng đầu
+const cellSx = { ...TABULAR_NUMS, fontSize: 12.5, lineHeight: '20px', py: 0.75, px: 1, verticalAlign: 'top' } as const
 const headSx = { ...cellSx, fontWeight: 700, whiteSpace: 'nowrap', bgcolor: 'background.paper' } as const
 const COLS = 6
 
 type Labels = Messages['aiLogs']['tests']
+
+// thứ tự nút lọc theo nguồn trả lời
+const ENGINE_KEYS: readonly AiTestEngineKey[] = ['claude', 'local', 'template', 'unknown']
+const ENGINE_TONES = { claude: 'secondary', local: 'info', template: null } as const
+
+const MODES: readonly AiTestMode[] = ['auto', 'local']
+
+// theme MuiChip ép nền trắng → chip tự set màu, tránh chữ trắng trên nền trắng
+function engineChipSx(tone: 'secondary' | 'info' | null) {
+  return (theme: Theme) => {
+    const color = tone ? theme.palette[tone].main : theme.palette.text.secondary
+    return {
+      height: 18,
+      fontSize: 10.5,
+      color,
+      bgcolor: alpha(color, 0.1),
+      borderColor: alpha(color, 0.3),
+    }
+  }
+}
+
+// nút nhỏ trong dòng: bỏ viền / nền của theme (3 nút × vài trăm dòng rất rối), margin âm để không đội chiều cao dòng
+const rowButtonSx = {
+  width: 28,
+  height: 28,
+  my: -0.5,
+  border: 0,
+  bgcolor: 'transparent',
+  color: 'text.secondary',
+  '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
+} as const
 
 // tab màn hình đang chọn – nhớ qua các lần mở trang
 const PREF_SCREEN_TAB = 'ai-logs:tests:screen'
@@ -311,10 +354,10 @@ function RunStatus({
     return <RunningStatus progress={progress} labels={labels} />
   }
   if (state === 'queued') {
-    return <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{labels.status.queued}</Typography>
+    return <Typography sx={{ fontSize: 12, lineHeight: '20px', color: 'text.secondary' }}>{labels.status.queued}</Typography>
   }
   if (!run) {
-    return <Typography sx={{ fontSize: 12, color: 'text.disabled' }}>{labels.status.notRun}</Typography>
+    return <Typography sx={{ fontSize: 12, lineHeight: '20px', color: 'text.disabled' }}>{labels.status.notRun}</Typography>
   }
 
   const over = isOverLimit(testCase, run)
@@ -340,6 +383,17 @@ function RunStatus({
         {`${formatSec(run.ms, 1)} s`}
         {over && testCase.maxSec != null && ` · ${labels.overLimit(testCase.maxSec)}`}
       </Typography>
+      {run.answeredBy && (
+        <Chip
+          size="small"
+          label={labels.engine.names[run.answeredBy.engine]}
+          title={[run.answeredBy.model, run.answeredBy.fallback && labels.engine.fallback].filter(Boolean).join(' · ') || undefined}
+          sx={engineChipSx(ENGINE_TONES[run.answeredBy.engine])}
+        />
+      )}
+      {run.answeredBy?.fallback && (
+        <Typography sx={{ fontSize: 11, color: 'warning.main' }}>{labels.engine.fallback}</Typography>
+      )}
     </Stack>
   )
 }
@@ -350,10 +404,13 @@ function RunStatus({
 
 function RunDetail({
   run,
+  question,
   labels,
   onNote,
 }: {
   run: AiTestRun
+  // câu đang hiện trên dòng – khác câu đã gửi (đổi tháng, sửa câu) thì ghi rõ câu đã gửi
+  question: string
   labels: Labels
   onNote: (note: string) => void
 }) {
@@ -361,8 +418,45 @@ function RunDetail({
     <Stack direction={{ xs: 'column', md: 'row' }} sx={{ gap: 2, py: 1.5, px: 1 }}>
       <Box sx={{ flex: 2, minWidth: 0 }}>
         <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'text.secondary', mb: 0.5 }}>
-          {`${labels.answer} · ${labels.ranAt} ${formatDateTime(run.at)}`}
+          {[
+            labels.answer,
+            run.answeredBy && labels.engine.names[run.answeredBy.engine],
+            run.answeredBy?.model,
+            `${labels.ranAt} ${formatDateTime(run.at)}`,
+            run.month && `${labels.month.toLowerCase()} ${run.month}`,
+          ].filter(Boolean).join(' · ')}
         </Typography>
+
+        {run.history && run.history.length > 0 && (
+          <Box
+            sx={{
+              mb: 0.75,
+              p: 1,
+              border: 1,
+              borderStyle: 'dashed',
+              borderColor: 'divider',
+              borderRadius: 1,
+              fontSize: 12,
+              color: 'text.secondary',
+              maxHeight: 180,
+              overflowY: 'auto',
+            }}
+          >
+            {run.history.map((turn, i) => (turn.role === 'user' ? (
+              <Typography key={i} sx={{ fontSize: 12, fontWeight: 700, mt: i > 0 ? 1 : 0 }}>
+                {labels.previousTurn(turn.content)}
+              </Typography>
+            ) : (
+              <MascotMarkdown key={i}>{turn.content}</MascotMarkdown>
+            )))}
+          </Box>
+        )}
+
+        {run.question && run.question !== question && (
+          <Typography sx={{ fontSize: 12, color: 'warning.main', mb: 0.5 }}>
+            {labels.askedQuestion(run.question)}
+          </Typography>
+        )}
         <Box
           sx={{
             p: 1.25,
@@ -444,12 +538,152 @@ function RunProgress({ progress, labels }: { progress: AiTestProgress; labels: L
 }
 
 // =========================================================
+// Nút lọc theo nguồn trả lời – cùng kiểu với hàng tab pill
+// =========================================================
+
+function EngineFilterChip({
+  label,
+  count,
+  active,
+  title,
+  onClick,
+}: {
+  label: string
+  count: number
+  active: boolean
+  title?: string
+  onClick: () => void
+}) {
+  return (
+    <Chip
+      size="small"
+      label={`${label} ${count}`}
+      aria-pressed={active}
+      title={title}
+      onClick={onClick}
+      sx={(theme) => {
+        const primary = theme.palette.primary.main
+        return {
+          ...TABULAR_NUMS,
+          height: 24,
+          borderRadius: 999,
+          color: active ? 'primary.main' : 'text.secondary',
+          bgcolor: active ? alpha(primary, 0.1) : 'transparent',
+          borderColor: active ? alpha(primary, 0.45) : 'divider',
+          '&:hover, &.MuiChip-clickable:hover': {
+            bgcolor: active ? alpha(primary, 0.16) : 'action.hover',
+          },
+        }
+      }}
+    />
+  )
+}
+
+// =========================================================
+// 1 số liệu tổng hợp – chữ thường, không dùng chip để khỏi nhầm với nút lọc bên cạnh
+// =========================================================
+
+function SummaryStat({ label, tone }: { label: string; tone?: 'success' | 'error' | 'warning' }) {
+  return (
+    <Stack direction="row" component="span" sx={{ alignItems: 'center', gap: 0.625, whiteSpace: 'nowrap' }}>
+      {tone && <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: `${tone}.main` }} />}
+      <Typography
+        component="span"
+        sx={{ ...TABULAR_NUMS, fontSize: 12, fontWeight: 600, color: tone ? `${tone}.main` : 'text.secondary' }}
+      >
+        {label}
+      </Typography>
+    </Stack>
+  )
+}
+
+// =========================================================
+// Chọn câu cần chạy: ô tích + ô nhập số câu
+// =========================================================
+
+// checkbox gốc của trình duyệt: MUI Checkbox (ripple + 2 icon) × vài trăm dòng rất nặng
+function SelectBox({
+  checked,
+  indeterminate = false,
+  label,
+  onChange,
+}: {
+  checked: boolean
+  indeterminate?: boolean
+  label: string
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <Box
+      component="input"
+      type="checkbox"
+      ref={(el: HTMLInputElement | null) => {
+        if (el) el.indeterminate = indeterminate
+      }}
+      checked={checked}
+      aria-label={label}
+      title={label}
+      // không mở / đóng chi tiết của dòng
+      onClick={(e: MouseEvent) => e.stopPropagation()}
+      onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.checked)}
+      // sx không tự đổi accentColor sang màu theme → lấy trực tiếp
+      sx={{ width: 15, height: 15, m: 0, flexShrink: 0, cursor: 'pointer', accentColor: (theme) => theme.palette.primary.main }}
+    />
+  )
+}
+
+// Hai chiều: gõ số → chọn câu; tích ô trong bảng → số hiện ở đây (copy lại được)
+function CaseNumbersField({
+  selected,
+  available,
+  labels,
+  onChange,
+}: {
+  selected: number[]
+  available: number[]
+  labels: Labels
+  onChange: (numbers: number[]) => void
+}) {
+  // null = không gõ → hiện danh sách đang chọn
+  const [draft, setDraft] = useState<string | null>(null)
+
+  return (
+    <Tooltip placement="top" title={labels.select.numbersHelp}>
+      <TextField
+        size="small"
+        label={labels.select.numbers}
+        placeholder="1, 8, 10-15"
+        value={draft ?? formatCaseNumbers(selected)}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          onChange(parseCaseNumbers(e.target.value, available).numbers)
+        }}
+        onBlur={() => {
+          if (draft === null) return
+          const { invalid } = parseCaseNumbers(draft, available)
+          if (invalid.length > 0) {
+            notify.warning(labels.select.notFound(invalid.join(', ')), { key: 'ai-tests-select' })
+          }
+          setDraft(null)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLElement).blur()
+        }}
+        sx={{ width: 210 }}
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
+    </Tooltip>
+  )
+}
+
+// =========================================================
 // 1 dòng câu test – memo: lúc đang chạy / chấm điểm chỉ dòng liên quan vẽ lại
 // (bộ test vài trăm câu → vẽ lại cả bảng mỗi lần tiến độ đổi làm trang giật)
 // Không dùng MUI Tooltip trong dòng (5 tooltip × vài trăm dòng rất nặng) → title gốc của trình duyệt
 // =========================================================
 
 interface CaseRowActions {
+  select: (id: string, selected: boolean) => void
   toggle: (id: string) => void
   run: (id: string) => void
   edit: (testCase: AiTestCase) => void
@@ -464,6 +698,8 @@ const CaseRow = memo(function CaseRow({
   run,
   state,
   progress,
+  month,
+  selected,
   open: openProp,
   running,
   labels,
@@ -474,6 +710,9 @@ const CaseRow = memo(function CaseRow({
   run: AiTestRun | undefined
   state: 'running' | 'queued' | null
   progress: AiTestProgress | null
+  // tháng đang chọn – thay biến {{month}}… trong câu hỏi / kỳ vọng
+  month: string
+  selected: boolean
   open: boolean
   running: boolean
   labels: Labels
@@ -481,6 +720,8 @@ const CaseRow = memo(function CaseRow({
 }) {
   const open = openProp && run != null
   const drawer = drawerLabel(testCase.drawer)
+  const question = resolveMonthVars(testCase.question, month)
+  const previous = testCase.previous?.map((q) => resolveMonthVars(q, month)) ?? []
 
   return (
     <>
@@ -495,6 +736,11 @@ const CaseRow = memo(function CaseRow({
       >
         <TableCell sx={{ ...cellSx, color: 'text.secondary' }}>
           <Stack direction="row" sx={{ alignItems: 'center' }}>
+            <SelectBox
+              checked={selected}
+              label={labels.select.one(index)}
+              onChange={(checked) => actions.select(testCase.id, checked)}
+            />
             {run ? (
               open
                 ? <KeyboardArrowDownRoundedIcon sx={{ fontSize: 16 }} />
@@ -505,7 +751,13 @@ const CaseRow = memo(function CaseRow({
         </TableCell>
 
         <TableCell sx={cellSx}>
-          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{testCase.question}</Typography>
+          {/* câu nối tiếp: các câu được hỏi trước, gửi kèm câu trả lời */}
+          {previous.map((q, i) => (
+            <Typography key={i} sx={{ fontSize: 12, lineHeight: '18px', color: 'text.secondary' }}>
+              {labels.previousTurn(q)}
+            </Typography>
+          ))}
+          <Typography sx={{ fontSize: 13, lineHeight: '20px', fontWeight: 600 }}>{question}</Typography>
           {(drawer || testCase.maxSec != null) && (
             <Stack direction="row" sx={{ gap: 0.5, mt: 0.5, flexWrap: 'wrap' }}>
               {drawer && (
@@ -530,7 +782,7 @@ const CaseRow = memo(function CaseRow({
         </TableCell>
 
         <TableCell sx={{ ...cellSx, color: 'text.secondary', whiteSpace: 'pre-wrap' }}>
-          {testCase.expected || '–'}
+          {resolveMonthVars(testCase.expected, month) || '–'}
         </TableCell>
 
         <TableCell sx={cellSx}>
@@ -543,6 +795,7 @@ const CaseRow = memo(function CaseRow({
             exclusive
             disabled={!run}
             value={run?.verdict ?? null}
+            sx={{ my: -0.25 }}
             onChange={(_, v: AiTestVerdict | null) => actions.verdict(testCase.id, v)}
           >
             <ToggleButton value="pass" color="success" sx={{ p: 0.25 }} aria-label={labels.pass} title={labels.pass}>
@@ -561,10 +814,17 @@ const CaseRow = memo(function CaseRow({
             onClick={() => actions.run(testCase.id)}
             aria-label={labels.run}
             title={labels.run}
+            sx={rowButtonSx}
           >
             <PlayArrowRoundedIcon fontSize="small" />
           </IconButton>
-          <IconButton size="small" onClick={() => actions.edit(testCase)} aria-label={labels.edit} title={labels.edit}>
+          <IconButton
+            size="small"
+            onClick={() => actions.edit(testCase)}
+            aria-label={labels.edit}
+            title={labels.edit}
+            sx={rowButtonSx}
+          >
             <EditOutlinedIcon fontSize="small" />
           </IconButton>
           <IconButton
@@ -573,6 +833,7 @@ const CaseRow = memo(function CaseRow({
             onClick={() => actions.remove(testCase)}
             aria-label={labels.delete}
             title={labels.delete}
+            sx={{ ...rowButtonSx, '&:hover': { bgcolor: 'action.hover', color: 'error.main' } }}
           >
             <DeleteOutlineRoundedIcon fontSize="small" />
           </IconButton>
@@ -583,7 +844,7 @@ const CaseRow = memo(function CaseRow({
       {open && run && (
         <TableRow>
           <TableCell colSpan={COLS} sx={{ p: 0 }}>
-            <RunDetail run={run} labels={labels} onNote={(note) => actions.note(testCase.id, note)} />
+            <RunDetail run={run} question={question} labels={labels} onNote={(note) => actions.note(testCase.id, note)} />
           </TableCell>
         </TableRow>
       )}
@@ -599,14 +860,19 @@ export function AiTestSuitePanel() {
   const { t } = useI18n()
   const labels = t.aiLogs.tests
   const suite = useAiTestSuite()
-  const { cases, runs, progress } = suite
+  const { cases, runs, otherRuns, progress } = suite
+  const localMode = suite.config.mode === 'local'
 
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [dialog, setDialog] = useState<{ open: boolean; initial: AiTestCase | null }>({ open: false, initial: null })
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
   // câu từ file JSON mới (src/data/aiTestSuites) được tự nạp lúc mở tab → báo 1 lần
   // key: StrictMode chạy effect 2 lần → toast thay thế, không nhân đôi
-  const autoAddedText = suite.autoAdded > 0 ? labels.suites.autoAdded(suite.autoAdded) : null
+  const autoAddedText = [
+    suite.autoAdded > 0 && labels.suites.autoAdded(suite.autoAdded),
+    suite.autoUpdated > 0 && labels.suites.autoUpdated(suite.autoUpdated),
+    suite.autoRemoved > 0 && labels.suites.autoRemoved(suite.autoRemoved),
+  ].filter(Boolean).join('. ')
   const autoAddedTextRef = useRef(autoAddedText)
   useEffect(() => {
     if (autoAddedTextRef.current) notify.success(autoAddedTextRef.current, { key: 'ai-tests-auto-added' })
@@ -675,14 +941,65 @@ export function AiTestSuitePanel() {
   const runningCase = progress?.currentId ? cases.find((c) => c.id === progress.currentId) : undefined
   const runningSuite = runningCase && runningCase.screenKey === screenKey ? suiteOf(runningCase) : null
 
-  // câu đang hiển thị = màn hình + bộ test đang chọn; Chạy / Chạy lại / tổng hợp đều theo danh sách này
-  const screenCases = useMemo(
+  const suiteCases = useMemo(
     () => (suiteKey === ALL_SUITES ? allScreenCases : allScreenCases.filter((c) => suiteOf(c) === suiteKey)),
     [allScreenCases, suiteKey],
   )
-  const grouped = useMemo(() => groupCases(screenCases), [screenCases])
-  // số thứ tự trong danh sách đang xem (tránh indexOf từng dòng – O(n²))
-  const indexById = useMemo(() => new Map(screenCases.map((c, i) => [c.id, i + 1])), [screenCases])
+
+  // ---- lọc theo nguồn trả lời (Claude / LM Studio / có sẵn / chưa rõ); null = không lọc ----
+  const [engineFilter, setEngineFilter] = useState<AiTestEngineKey | null>(null)
+  const engineById = useMemo(
+    () => new Map(suiteCases.map((c) => [c.id, engineOf(runs[c.id], otherRuns[c.id], localMode)])),
+    [suiteCases, runs, otherRuns, localMode],
+  )
+  const engineCounts = useMemo(() => {
+    const counts: Record<AiTestEngineKey, number> = { claude: 0, local: 0, template: 0, unknown: 0 }
+    for (const key of engineById.values()) counts[key]++
+    return counts
+  }, [engineById])
+
+  // câu đang hiển thị = màn hình + bộ test + nguồn đang chọn; Chạy / Chạy lại / tổng hợp đều theo danh sách này
+  const screenCases = useMemo(
+    () => (engineFilter === null ? suiteCases : suiteCases.filter((c) => engineById.get(c.id) === engineFilter)),
+    [suiteCases, engineFilter, engineById],
+  )
+  // số thứ tự trong bộ test (tránh indexOf từng dòng – O(n²)); lọc theo nguồn không đánh số lại → chọn câu theo số luôn đúng
+  const indexById = useMemo(() => new Map(suiteCases.map((c, i) => [c.id, i + 1])), [suiteCases])
+
+  // ---- câu được chọn để chạy (id); chuyển tab / lọc vẫn nhớ, nhưng chỉ câu đang hiện mới được tính và chạy ----
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
+  const selectedCases = useMemo(() => screenCases.filter((c) => selectedIds.has(c.id)), [screenCases, selectedIds])
+  const grouped = useMemo(
+    () => groupCases(screenCases).map((g) => ({
+      ...g,
+      selectedCount: g.items.filter((c) => selectedIds.has(c.id)).length,
+    })),
+    [screenCases, selectedIds],
+  )
+
+  function selectCases(list: AiTestCase[], selected: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      for (const c of list) {
+        if (selected) next.add(c.id)
+        else next.delete(c.id)
+      }
+      return next
+    })
+  }
+
+  // thay lựa chọn của các câu đang hiện bằng danh sách số vừa gõ
+  function selectNumbers(numbers: number[]) {
+    const picked = new Set(numbers)
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      for (const c of screenCases) {
+        if (picked.has(indexById.get(c.id) ?? 0)) next.add(c.id)
+        else next.delete(c.id)
+      }
+      return next
+    })
+  }
 
   // handler ổn định cho CaseRow (memo) – đọc bản suite mới nhất qua ref
   const suiteRef = useRef(suite)
@@ -690,6 +1007,12 @@ export function AiTestSuitePanel() {
     suiteRef.current = suite
   })
   const rowActions = useMemo<CaseRowActions>(() => ({
+    select: (id, selected) => setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (selected) next.add(id)
+      else next.delete(id)
+      return next
+    }),
     toggle: (id) => setExpanded((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
@@ -699,7 +1022,8 @@ export function AiTestSuitePanel() {
     run: (id) => void suiteRef.current.run([id]),
     edit: (testCase) => setDialog({ open: true, initial: testCase }),
     remove: (testCase) => {
-      if (window.confirm(labels.deleteConfirm(testCase.question))) suiteRef.current.deleteCase(testCase.id)
+      const question = resolveMonthVars(testCase.question, suiteRef.current.config.month)
+      if (window.confirm(labels.deleteConfirm(question))) suiteRef.current.deleteCase(testCase.id)
     },
     verdict: (id, verdict) => suiteRef.current.setVerdict(id, verdict),
     note: (id, note) => suiteRef.current.setNote(id, note),
@@ -803,6 +1127,8 @@ export function AiTestSuitePanel() {
             onChange={(e) => suite.setConfig({ ...suite.config, simuWeek: e.target.value })}
             disabled={suite.running}
             sx={{ width: 170 }}
+            // '' = "Mới nhất": vẫn hiện chữ + label nổi như các ô bên cạnh
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
           >
             {SIMU_WEEK_OPTIONS.map((o) => (
               <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>
@@ -810,7 +1136,38 @@ export function AiTestSuitePanel() {
           </TextField>
         )}
 
-        <Tooltip title={labels.perMinuteHelp(MAX_PER_MINUTE)}>
+        {/* giải thích nằm trong từng lựa chọn, không dùng Tooltip: tooltip đè lên menu đang mở */}
+        <TextField
+          select
+          size="small"
+          label={labels.engine.mode}
+          value={suite.config.mode}
+          onChange={(e) => {
+            suite.setConfig({ ...suite.config, mode: e.target.value as AiTestMode })
+            // nguồn trả lời khác nhau giữa 2 chế độ (vd không có Claude ở "chỉ LM Studio") → bỏ lọc cũ
+            setEngineFilter(null)
+          }}
+          disabled={suite.running}
+          sx={{ width: 230 }}
+          slotProps={{ select: { renderValue: (mode) => labels.engine.modes[mode as AiTestMode] } }}
+        >
+          {MODES.map((mode) => (
+            <MenuItem key={mode} value={mode}>
+              <ListItemText
+                primary={labels.engine.modes[mode]}
+                secondary={`${labels.engine.modeHints[mode]} ${labels.engine.modeNote}`}
+                sx={{ my: 0.25, maxWidth: 340 }}
+                slotProps={{
+                  primary: { sx: { fontSize: 13, fontWeight: 600 } },
+                  secondary: { sx: { fontSize: 11.5, whiteSpace: 'normal' } },
+                }}
+              />
+            </MenuItem>
+          ))}
+        </TextField>
+
+        {/* top: không che hàng lọc ngay bên dưới */}
+        <Tooltip placement="top" title={labels.perMinuteHelp(MAX_PER_MINUTE)}>
           <TextField
             size="small"
             type="number"
@@ -822,6 +1179,13 @@ export function AiTestSuitePanel() {
             slotProps={{ htmlInput: { min: 1, max: MAX_PER_MINUTE, step: 1 } }}
           />
         </Tooltip>
+
+        <CaseNumbersField
+          selected={selectedCases.map((c) => indexById.get(c.id) ?? 0)}
+          available={screenCases.map((c) => indexById.get(c.id) ?? 0)}
+          labels={labels}
+          onChange={selectNumbers}
+        />
 
         {suite.running ? (
           <Button
@@ -836,9 +1200,21 @@ export function AiTestSuitePanel() {
           </Button>
         ) : (
           <>
+            {/* có câu được chọn → đây là nút chính, "Chạy tất cả" lùi thành nút phụ */}
+            {selectedCases.length > 0 && (
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={<PlayArrowRoundedIcon />}
+                onClick={() => void suite.run(selectedCases.map((c) => c.id))}
+                sx={{ textTransform: 'none' }}
+              >
+                {labels.runSelected(selectedCases.length)}
+              </Button>
+            )}
             <Button
               size="small"
-              variant="contained"
+              variant={selectedCases.length > 0 ? 'outlined' : 'contained'}
               startIcon={<PlayArrowRoundedIcon />}
               disabled={screenCases.length === 0}
               onClick={() => void suite.run(screenCases.map((c) => c.id))}
@@ -931,19 +1307,53 @@ export function AiTestSuitePanel() {
         />
       </Stack>
 
-      {/* tổng hợp */}
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap', flexShrink: 0 }}>
-        <Chip size="small" label={labels.summary.ran(summary.ran, summary.total)} />
-        <Chip size="small" color="success" variant="outlined" label={labels.summary.pass(summary.pass)} />
-        <Chip size="small" color="error" variant="outlined" label={labels.summary.fail(summary.fail)} />
-        <Chip size="small" variant="outlined" label={labels.summary.unrated(summary.unrated)} />
-        {summary.errors > 0 && <Chip size="small" color="error" label={labels.summary.errors(summary.errors)} />}
-        {summary.slow > 0 && <Chip size="small" color="warning" label={labels.summary.slow(summary.slow)} />}
-        <Typography sx={{ ...TABULAR_NUMS, fontSize: 12, color: 'text.secondary', ml: 0.5 }}>
-          {`${labels.summary.avg}: ${formatSec(summary.avgMs, 1)} s`}
+      {/* 1 hàng: lọc theo nguồn trả lời (bấm lại để bỏ lọc) | tổng hợp | ghi chú lưu trữ */}
+      <Stack direction="row" sx={{ alignItems: 'center', columnGap: 2, rowGap: 0.75, flexWrap: 'wrap', flexShrink: 0 }}>
+        <Stack
+          direction="row"
+          role="group"
+          aria-label={labels.engine.filter}
+          sx={{ alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}
+        >
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{labels.engine.filter}</Typography>
+          <EngineFilterChip
+            label={labels.suites.all}
+            count={suiteCases.length}
+            active={engineFilter === null}
+            onClick={() => setEngineFilter(null)}
+          />
+          {ENGINE_KEYS.filter((key) => engineCounts[key] > 0 || engineFilter === key).map((key) => (
+            <EngineFilterChip
+              key={key}
+              label={labels.engine.names[key]}
+              count={engineCounts[key]}
+              active={engineFilter === key}
+              title={key === 'unknown' ? labels.engine.unknownHelp : undefined}
+              onClick={() => setEngineFilter(engineFilter === key ? null : key)}
+            />
+          ))}
+        </Stack>
+
+        <Divider orientation="vertical" flexItem sx={{ my: 0.5, display: { xs: 'none', md: 'block' } }} />
+
+        <Stack direction="row" sx={{ alignItems: 'center', columnGap: 1.75, rowGap: 0.5, flexWrap: 'wrap' }}>
+          <SummaryStat label={labels.summary.ran(summary.ran, summary.total)} />
+          <SummaryStat tone="success" label={labels.summary.pass(summary.pass)} />
+          <SummaryStat tone="error" label={labels.summary.fail(summary.fail)} />
+          <SummaryStat label={labels.summary.unrated(summary.unrated)} />
+          {summary.errors > 0 && <SummaryStat tone="error" label={labels.summary.errors(summary.errors)} />}
+          {summary.slow > 0 && <SummaryStat tone="warning" label={labels.summary.slow(summary.slow)} />}
+          {summary.avgMs != null && <SummaryStat label={`${labels.summary.avg}: ${formatSec(summary.avgMs, 1)} s`} />}
+        </Stack>
+
+        {/* thiếu chỗ thì cắt bằng … (di chuột xem đủ) thay vì đẩy xuống hàng riêng */}
+        <Typography
+          noWrap
+          title={labels.storageNote}
+          sx={{ flex: '1 1 160px', minWidth: 0, textAlign: 'right', fontSize: 11.5, color: 'text.secondary' }}
+        >
+          {labels.storageNote}
         </Typography>
-        <Box sx={{ flex: 1 }} />
-        <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{labels.storageNote}</Typography>
       </Stack>
 
       {progress && <RunProgress progress={progress} labels={labels} />}
@@ -962,7 +1372,11 @@ export function AiTestSuitePanel() {
           overflow: 'hidden',
         }}
       >
-        {screenCases.length === 0 ? (
+        {screenCases.length === 0 && suiteCases.length > 0 ? (
+          <Typography sx={{ m: 'auto', p: 3, fontSize: 13.5, color: 'text.secondary' }}>
+            {labels.engine.emptyFilter}
+          </Typography>
+        ) : screenCases.length === 0 ? (
           <EmptyScreen
             name={getScreenNameByKey(screenKey, t)}
             onAdd={() => setDialog({ open: true, initial: null })}
@@ -972,7 +1386,16 @@ export function AiTestSuitePanel() {
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ ...headSx, width: 36 }} />
+                  <TableCell sx={{ ...headSx, width: 60 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', height: 20 }}>
+                      <SelectBox
+                        checked={selectedCases.length === screenCases.length}
+                        indeterminate={selectedCases.length > 0 && selectedCases.length < screenCases.length}
+                        label={labels.select.all}
+                        onChange={(checked) => selectCases(screenCases, checked)}
+                      />
+                    </Box>
+                  </TableCell>
                   <TableCell sx={{ ...headSx, width: '28%' }}>{labels.table.question}</TableCell>
                   <TableCell sx={headSx}>{labels.table.expected}</TableCell>
                   <TableCell sx={{ ...headSx, width: 140 }}>{labels.table.result}</TableCell>
@@ -982,7 +1405,7 @@ export function AiTestSuitePanel() {
               </TableHead>
 
               <TableBody>
-                {grouped.map(({ group, items }) => (
+                {grouped.map(({ group, items, selectedCount }) => (
                   <Fragment key={group || '__none'}>
                     {group && (
                       <TableRow>
@@ -995,6 +1418,12 @@ export function AiTestSuitePanel() {
                           })}
                         >
                           <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+                            <SelectBox
+                              checked={selectedCount === items.length}
+                              indeterminate={selectedCount > 0 && selectedCount < items.length}
+                              label={labels.select.group(group)}
+                              onChange={(checked) => selectCases(items, checked)}
+                            />
                             <span>{group}</span>
                             <Typography component="span" sx={{ ...TABULAR_NUMS, fontSize: 11.5, fontWeight: 600, color: 'text.secondary' }}>
                               {`(${items.length})`}
@@ -1028,6 +1457,8 @@ export function AiTestSuitePanel() {
                         state={rowState(testCase.id)}
                         // chỉ dòng đang chạy nhận progress → các dòng khác không vẽ lại khi tiến độ đổi
                         progress={progress?.currentId === testCase.id ? progress : null}
+                        month={suite.config.month}
+                        selected={selectedIds.has(testCase.id)}
                         open={expanded.has(testCase.id)}
                         running={suite.running}
                         labels={labels}

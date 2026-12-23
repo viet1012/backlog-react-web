@@ -1,15 +1,18 @@
 import dayjs from 'dayjs'
 import { useEffect, useRef, useState } from 'react'
+import { BUILTIN_HASHES, syncBuiltinCases } from '../components/aiLogs/aiTestBuiltinSync'
 import { BUILTIN_CASES, CORE_SUITE_ID, withSuite } from '../components/aiLogs/aiTestSuiteRegistry'
-import { isCaseLike, isCostScreen, normalizeCase } from '../components/aiLogs/aiTestUtils'
+import { isCaseLike, isCostScreen, normalizeCase, resolveMonthVars } from '../components/aiLogs/aiTestUtils'
 import { useI18n } from '../i18n/useI18n'
 import {
   AssistantApiError,
   postAssistantChat,
+  type AssistantChatTurn,
   type AssistantParams,
 } from '../services/assistantService'
 import {
   type AiTestCase,
+  type AiTestMode,
   type AiTestRun,
   type AiTestRunConfig,
   type AiTestSuiteFile,
@@ -28,6 +31,8 @@ const STORAGE_KEY = 'aiTestSuite.v1'
 // (câu dựng sẵn mới – file JSON mới trong src/data/aiTestSuites – được tự thêm; câu đã xóa không quay lại)
 interface StoredState extends AiTestSuiteState {
   seenBuiltin?: string[]
+  // nội dung (hash) các câu dựng sẵn lúc lưu → lần sau biết câu nào người dùng chưa sửa để cập nhật
+  builtinHashes?: Record<string, string>
 }
 
 const BUILTIN_IDS = BUILTIN_CASES.map((c) => c.id)
@@ -36,6 +41,9 @@ interface LoadResult {
   state: AiTestSuiteState
   // số câu dựng sẵn mới được tự thêm lúc mở
   autoAdded: number
+  // số câu dựng sẵn được thay nội dung mới / bị gỡ vì trùng
+  updated: number
+  removed: number
 }
 
 function loadState(): LoadResult {
@@ -44,23 +52,33 @@ function loadState(): LoadResult {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<StoredState>
       if (Array.isArray(parsed.cases)) {
-        const cases = parsed.cases.filter(isCaseLike).map(normalizeCase).map(withSuite)
+        const synced = syncBuiltinCases({
+          cases: parsed.cases.filter(isCaseLike).map(normalizeCase).map(withSuite),
+          runs: parsed.runs ?? {},
+          localRuns: parsed.localRuns ?? {},
+        }, parsed.builtinHashes)
+        const { cases } = synced.state
         const existing = new Set(cases.map((c) => c.id))
         // dữ liệu cũ chưa có seenBuiltin → coi bộ Cơ bản là đã nạp (giữ nguyên câu người dùng đã xóa)
         const seen = new Set(parsed.seenBuiltin ?? BUILTIN_CASES.filter((c) => c.suite === CORE_SUITE_ID).map((c) => c.id))
         const added = BUILTIN_CASES.filter((c) => !seen.has(c.id) && !existing.has(c.id))
-        return { state: { cases: [...cases, ...added], runs: parsed.runs ?? {} }, autoAdded: added.length }
+        return {
+          state: { ...synced.state, cases: [...cases, ...added] },
+          autoAdded: added.length,
+          updated: synced.updated,
+          removed: synced.removed,
+        }
       }
     }
   } catch {
     // localStorage bị chặn / JSON hỏng → dùng mặc định
   }
-  return { state: { cases: BUILTIN_CASES, runs: {} }, autoAdded: 0 }
+  return { state: { cases: BUILTIN_CASES, runs: {}, localRuns: {} }, autoAdded: 0, updated: 0, removed: 0 }
 }
 
 function saveState(state: AiTestSuiteState) {
   try {
-    const stored: StoredState = { ...state, seenBuiltin: BUILTIN_IDS }
+    const stored: StoredState = { ...state, seenBuiltin: BUILTIN_IDS, builtinHashes: BUILTIN_HASHES }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   } catch {
     // hết quota / bị chặn → chỉ giữ trong phiên
@@ -79,7 +97,14 @@ export function parseSuiteFile(text: string): AiTestSuiteState {
 
   const cases = list.map(normalizeCase).map(withSuite)
   const runs = !Array.isArray(data) && data.runs ? data.runs : {}
-  return { cases, runs }
+  const localRuns = !Array.isArray(data) && data.localRuns ? data.localRuns : {}
+  // file xuất từ trước khi sửa bộ dựng sẵn → cập nhật như lúc mở tab
+  return syncBuiltinCases({ cases, runs, localRuns }).state
+}
+
+// nơi lưu kết quả theo chế độ chạy
+function runsKey(mode: AiTestMode): 'runs' | 'localRuns' {
+  return mode === 'local' ? 'localRuns' : 'runs'
 }
 
 function downloadJson(fileName: string, data: unknown) {
@@ -147,9 +172,11 @@ function throttleDelay(sentAt: number[], perMinute: number, now: number) {
   return sentAt[sentAt.length - perMinute] + span - now
 }
 
-// null = bị hủy
-async function runCase(
+// Gửi 1 câu hỏi (câu của case, hoặc 1 lượt trước của câu nối tiếp); null = bị hủy
+async function askOnce(
   testCase: AiTestCase,
+  question: string,
+  history: AssistantChatTurn[],
   config: AiTestRunConfig,
   previousNote: string,
   lang: string,
@@ -161,6 +188,9 @@ async function runCase(
     at: new Date().toISOString(),
     verdict: null,
     note: previousNote,
+    question,
+    month: config.month,
+    ...(history.length > 0 ? { history } : {}),
   }
 
   try {
@@ -168,9 +198,10 @@ async function runCase(
       {
         screenKey: testCase.screenKey,
         params: buildParams(testCase, config),
-        question: testCase.question,
-        history: [],
+        question,
+        history,
         lang,
+        ...(config.mode === 'local' ? { engine: 'local' as const } : {}),
       },
       signal,
     )
@@ -180,6 +211,7 @@ async function runCase(
         ok: true,
         answer: res.answer,
         sources: res.sources,
+        answeredBy: res.answeredBy,
         errorCode: null,
         errorMessage: null,
         ms: Math.round(performance.now() - start),
@@ -222,7 +254,10 @@ export function useAiTestSuite() {
     month: dayjs().format('YYYY-MM'),
     simuWeek: '',
     perMinute: DEFAULT_PER_MINUTE,
+    mode: 'auto',
   }))
+  // kết quả đang xem = kết quả của chế độ đang chọn (đổi chế độ bị khóa khi đang chạy)
+  const key = runsKey(config.mode)
   const [progress, setProgress] = useState<AiTestProgress | null>(null)
 
   // vòng chạy async đọc bản mới nhất (case bị sửa / xóa giữa chừng)
@@ -254,15 +289,17 @@ export function useAiTestSuite() {
   function deleteCase(id: string) {
     setState((prev) => {
       const runs = { ...prev.runs }
+      const localRuns = { ...prev.localRuns }
       delete runs[id]
-      return { cases: prev.cases.filter((c) => c.id !== id), runs }
+      delete localRuns[id]
+      return { cases: prev.cases.filter((c) => c.id !== id), runs, localRuns }
     })
   }
 
   function updateRun(id: string, patch: Partial<Pick<AiTestRun, 'verdict' | 'note'>>) {
     setState((prev) => {
-      const run = prev.runs[id]
-      return run ? { ...prev, runs: { ...prev.runs, [id]: { ...run, ...patch } } } : prev
+      const run = prev[key][id]
+      return run ? { ...prev, [key]: { ...prev[key], [id]: { ...run, ...patch } } } : prev
     })
   }
 
@@ -289,6 +326,36 @@ export function useAiTestSuite() {
       setProgress((p) => p && { ...p, wait: null })
     }
 
+    // 1 lượt hỏi: giãn nhịp + thử lại; null = bị hủy
+    async function ask(testCase: AiTestCase, question: string, history: AssistantChatTurn[]) {
+      for (let attempt = 0; ; attempt++) {
+        await wait(throttleDelay(sentAtRef.current, perMinute, Date.now()), 'throttle')
+        if (signal.aborted) return null
+
+        sentAtRef.current.push(Date.now())
+        setProgress((p) => p && { ...p, attempt })
+        const outcome = await askOnce(
+          testCase,
+          question,
+          history,
+          config,
+          stateRef.current[key][testCase.id]?.note ?? '',
+          language,
+          signal,
+        )
+        if (!outcome) return null
+
+        const code = outcome.run.errorCode
+        if ((code !== 'RATE_LIMITED' && code !== 'LLM_BUSY') || attempt >= MAX_RETRIES) return outcome.run
+
+        if (code === 'RATE_LIMITED') {
+          await wait((outcome.retryAfterSec ?? RATE_LIMIT_FALLBACK_SEC) * 1000 + WINDOW_MARGIN_MS, 'rateLimited')
+        } else {
+          await wait(BUSY_WAIT_MS * (attempt + 1), 'busy')
+        }
+      }
+    }
+
     try {
       for (let i = 0; i < ids.length; i++) {
         if (signal.aborted) break
@@ -304,38 +371,21 @@ export function useAiTestSuite() {
           attempt: 0,
         })
 
+        // câu nối tiếp: hỏi lần lượt các câu trước, gửi kèm câu trả lời làm history (như chat thật);
+        // lượt trước lỗi → dừng, ghi lỗi đó làm kết quả (run.question = câu bị lỗi). ms chỉ tính lượt cuối
+        const questions = [...(testCase.previous ?? []), testCase.question]
+          .map((q) => resolveMonthVars(q, config.month))
+        const history: AssistantChatTurn[] = []
         let result: AiTestRun | null = null
-        for (let attempt = 0; ; attempt++) {
-          await wait(throttleDelay(sentAtRef.current, perMinute, Date.now()), 'throttle')
-          if (signal.aborted) break
-
-          sentAtRef.current.push(Date.now())
-          setProgress((p) => p && { ...p, attempt })
-          const outcome = await runCase(
-            testCase,
-            config,
-            stateRef.current.runs[testCase.id]?.note ?? '',
-            language,
-            signal,
-          )
-          if (!outcome) break
-
-          const code = outcome.run.errorCode
-          if ((code !== 'RATE_LIMITED' && code !== 'LLM_BUSY') || attempt >= MAX_RETRIES) {
-            result = outcome.run
-            break
-          }
-
-          if (code === 'RATE_LIMITED') {
-            await wait((outcome.retryAfterSec ?? RATE_LIMIT_FALLBACK_SEC) * 1000 + WINDOW_MARGIN_MS, 'rateLimited')
-          } else {
-            await wait(BUSY_WAIT_MS * (attempt + 1), 'busy')
-          }
+        for (const question of questions) {
+          result = await ask(testCase, question, [...history])
+          if (!result?.ok) break
+          history.push({ role: 'user', content: question }, { role: 'assistant', content: result.answer ?? '' })
         }
 
         if (!result) break
         const finished = result
-        setState((prev) => ({ ...prev, runs: { ...prev.runs, [testCase.id]: finished } }))
+        setState((prev) => ({ ...prev, [key]: { ...prev[key], [testCase.id]: finished } }))
       }
     } finally {
       abortRef.current = null
@@ -348,11 +398,11 @@ export function useAiTestSuite() {
   }
 
   function clearRuns() {
-    setState((prev) => ({ ...prev, runs: {} }))
+    setState((prev) => ({ ...prev, runs: {}, localRuns: {} }))
   }
 
   function resetToDefaults() {
-    setState({ cases: BUILTIN_CASES, runs: {} })
+    setState({ cases: BUILTIN_CASES, runs: {}, localRuns: {} })
   }
 
   // thêm câu mặc định chưa có (theo id) – giữ nguyên câu đã sửa / kết quả cũ; trả số câu đã thêm
@@ -372,16 +422,21 @@ export function useAiTestSuite() {
       version: 1,
       exportedAt: new Date().toISOString(),
       cases: state.cases,
-      ...(includeRuns ? { runs: state.runs } : {}),
+      ...(includeRuns ? { runs: state.runs, localRuns: state.localRuns } : {}),
     }
     downloadJson(`ai-test-suite_${dayjs().format('YYYYMMDD_HHmm')}.json`, file)
   }
 
   return {
     cases: state.cases,
-    runs: state.runs,
+    runs: state[key],
+    // kết quả của chế độ còn lại – để suy ra nguồn trả lời của câu chưa chạy
+    otherRuns: state[key === 'runs' ? 'localRuns' : 'runs'],
     // số câu từ file JSON mới được tự thêm lúc mở tab
     autoAdded: initial.autoAdded,
+    // số câu dựng sẵn được cập nhật nội dung / gỡ vì trùng lúc mở tab
+    autoUpdated: initial.updated,
+    autoRemoved: initial.removed,
     config,
     setConfig,
     progress,

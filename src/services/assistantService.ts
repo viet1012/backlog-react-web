@@ -18,6 +18,9 @@ function assistantHeaders(headers: Record<string, string>): Record<string, strin
 const CHAT_URL =
   `${API_BASE_URL.replace(/\/$/, '')}/api/assistant/chat`
 
+const TRANSLATE_URL =
+  `${API_BASE_URL.replace(/\/$/, '')}/api/assistant/translate`
+
 /** Hết thời gian chờ → LLM_ERROR */
 export const ASSISTANT_TIMEOUT_MS = 190_000
 
@@ -46,6 +49,17 @@ export interface AssistantSource {
   month?: string
 }
 
+/** template: code BE trả lời, không gọi LLM · claude · local: LLM nội bộ (LM Studio) */
+export type AssistantEngine = 'template' | 'claude' | 'local'
+
+export interface AssistantAnsweredBy {
+  engine: AssistantEngine
+  /** undefined với template */
+  model?: string
+  /** Claude lỗi giữa chừng, LLM nội bộ trả lời lại */
+  fallback: boolean
+}
+
 export interface AssistantChatResponse {
   answer: string
   /** rỗng → trả lời chỉ từ dữ liệu màn hình (params) */
@@ -56,6 +70,17 @@ export interface AssistantChatResponse {
   charts: AssistantChart[]
   /** thẻ tóm tắt đầu câu trả lời (backend tính); có → FE gập phần chữ chi tiết */
   card?: AssistantCard
+  /** nguồn câu trả lời; undefined khi backend cũ không trả */
+  answeredBy?: AssistantAnsweredBy
+}
+
+const ENGINES: readonly AssistantEngine[] = ['template', 'claude', 'local']
+
+function readAnsweredBy(value: unknown): AssistantAnsweredBy | undefined {
+  const record = asRecord(value)
+  const engine = record?.engine as AssistantEngine
+  if (!record || !ENGINES.includes(engine)) return undefined
+  return { engine, model: readString(record, 'model'), fallback: record.fallback === true }
 }
 
 export type AssistantCardTone = 'over' | 'watch' | 'ok'
@@ -245,6 +270,8 @@ export interface AssistantChatRequest {
   history: AssistantChatTurn[]
   /** ngôn ngữ UI hiện tại ('vi' | 'en'…) – BE trả lời theo ngôn ngữ này */
   lang: string
+  /** 'local' = chỉ LLM nội bộ (tab Bộ test); bỏ trống = tự động (Claude nếu được phép) */
+  engine?: 'local'
 }
 
 /** http: server trả lỗi · network: không gọi được · timeout: quá ASSISTANT_TIMEOUT_MS */
@@ -542,13 +569,14 @@ export async function saveAssistantSkin(skin: MascotSkin): Promise<MascotSkin> {
 }
 
 /**
- * Gửi câu hỏi, trả về câu trả lời (markdown) + các nguồn đã tra. Lỗi → AssistantApiError.
+ * POST JSON tới API gọi LLM, chờ tối đa ASSISTANT_TIMEOUT_MS. Lỗi → AssistantApiError.
  * `signal` để hủy từ ngoài (unmount…): khi đó ném lại lỗi abort gốc, không đổi thành AssistantApiError.
  */
-export async function postAssistantChat(
-  request: AssistantChatRequest,
+async function postLlm(
+  url: string,
+  payload: unknown,
   signal?: AbortSignal,
-): Promise<AssistantChatResponse> {
+): Promise<{ data: unknown; status: number }> {
   const controller = new AbortController()
   let timedOut = false
   const timer = window.setTimeout(() => {
@@ -562,13 +590,13 @@ export async function postAssistantChat(
   try {
     let response: Response
     try {
-      response = await apiFetch(CHAT_URL, {
+      response = await apiFetch(url, {
         method: 'POST',
         headers: assistantHeaders({
           'Content-Type': 'application/json',
           Accept: 'application/json',
         }),
-        body: JSON.stringify({ ...request, params: compactParams(request.params) }),
+        body: JSON.stringify(payload),
         signal: controller.signal,
       })
     } catch (error) {
@@ -584,23 +612,58 @@ export async function postAssistantChat(
     })
 
     if (!response.ok) throw readError(data, response.status, response.headers)
-
-    const body = asRecord(data)
-    const answer = body?.answer
-    if (typeof answer !== 'string') throw readError(data, response.status)
-    if (answer.trim() === '') {
-      throw new AssistantApiError('LLM_EMPTY', { kind: 'http', status: response.status })
-    }
-
-    return {
-      answer,
-      sources: readSources(body?.sources),
-      answeredMonth: normalizeMonth(body?.answeredMonth ?? body?.answered_month),
-      charts: readCharts(body?.charts),
-      card: readCard(body?.card),
-    }
+    return { data, status: response.status }
   } finally {
     window.clearTimeout(timer)
     signal?.removeEventListener('abort', onExternalAbort)
   }
+}
+
+/** Đọc field chữ bắt buộc: thiếu → lỗi theo status, rỗng → LLM_EMPTY */
+function requireText(data: unknown, field: string, status: number): string {
+  const text = asRecord(data)?.[field]
+  if (typeof text !== 'string') throw readError(data, status)
+  if (text.trim() === '') throw new AssistantApiError('LLM_EMPTY', { kind: 'http', status })
+  return text
+}
+
+/** Gửi câu hỏi, trả về câu trả lời (markdown) + các nguồn đã tra. Lỗi / hủy: xem postLlm. */
+export async function postAssistantChat(
+  request: AssistantChatRequest,
+  signal?: AbortSignal,
+): Promise<AssistantChatResponse> {
+  const { data, status } = await postLlm(
+    CHAT_URL,
+    { ...request, params: compactParams(request.params) },
+    signal,
+  )
+  const answer = requireText(data, 'answer', status)
+  const body = asRecord(data)
+
+  return {
+    answer,
+    sources: readSources(body?.sources),
+    answeredMonth: normalizeMonth(body?.answeredMonth ?? body?.answered_month),
+    charts: readCharts(body?.charts),
+    card: readCard(body?.card),
+    answeredBy: readAnsweredBy(body?.answeredBy),
+  }
+}
+
+export interface AssistantTranslateRequest {
+  /** màn hình của câu trả lời – BE dùng để chọn LLM được phép */
+  screenKey: string
+  /** câu trả lời gốc (markdown) */
+  text: string
+  /** ngôn ngữ đích */
+  lang: 'vi' | 'en' | 'ja'
+}
+
+/** Dịch 1 câu trả lời của trợ lý, trả về bản dịch (markdown). Lỗi / hủy: xem postLlm. */
+export async function translateAssistantAnswer(
+  request: AssistantTranslateRequest,
+  signal?: AbortSignal,
+): Promise<string> {
+  const { data, status } = await postLlm(TRANSLATE_URL, request, signal)
+  return requireText(data, 'text', status)
 }

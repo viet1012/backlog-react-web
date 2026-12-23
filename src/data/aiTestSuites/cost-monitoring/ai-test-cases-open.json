@@ -1,0 +1,311 @@
+{
+  "version": 1,
+  "title": "Câu mở (Claude / LM Studio)",
+  "order": 10,
+  "cases": [
+    {
+      "id": "open-01",
+      "group": "Câu mở 1. Nguyên nhân / so sánh",
+      "question": "Vì sao PRESS RM tháng này khác cùng kỳ tháng trước?",
+      "expected": "- Nêu rõ tăng hay giảm bao nhiêu so với cùng kỳ (cùng số ngày)\n- Chỉ ra Category / vật tư làm tăng, giảm nhiều nhất kèm K$\n- Giải thích phần chênh so với tháng trước, không chuyển sang giải thích vì sao vượt FC+Inven",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-02",
+      "group": "Câu mở 1. Nguyên nhân / so sánh",
+      "question": "Vì sao Actual PRESS T&SL tháng này khác cùng kỳ, Category nào góp nhiều nhất?",
+      "expected": "- Có mức chênh so với cùng kỳ và Category góp nhiều nhất kèm K$\n- Phân biệt Category lớn nhất với Category có chênh lệch lớn nhất",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-03",
+      "group": "Câu mở 1. Nguyên nhân / so sánh",
+      "question": "Phân tích PRESS OT tháng này, vì sao khác tháng trước?",
+      "expected": "- So cùng số ngày, có K$\n- Nói rõ màn hình không có chi tiết OT theo người / công việc nên chưa biết lý do tăng ca, không tự đoán",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-04",
+      "group": "Câu mở 1. Nguyên nhân / so sánh",
+      "question": "PRESS T&SL dự báo vượt chủ yếu do vật tư hay do FC+Inven bị hạ?",
+      "expected": "- Chọn rõ bên nào là chính, có K$ của từng phần\n- Các phần cộng lại khớp mức dự báo vượt, hoặc nói rõ vì sao không cộng được",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-05",
+      "group": "Câu mở 1. Nguyên nhân / so sánh",
+      "question": "Vì sao FC+Inven của MOLD thấp hơn FC?",
+      "expected": "- Giải thích bằng Ratio / Inven điều chỉnh target, tách theo loại chi phí\n- Khung nào FC+Inven không thấp hơn FC thì nói rõ, không gộp chung\n- Không bịa lý do kinh doanh (doanh số, tồn kho) phía sau Ratio",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-06",
+      "group": "Câu mở 1. Nguyên nhân / so sánh",
+      "question": "Vì sao PRESS T&SL và GUIDE T&SL chi khác nhau, vật tư khác nhau ra sao?",
+      "expected": "- So cả mức chi so với target, không chỉ so K$ tuyệt đối\n- Nêu vật tư đặc trưng của từng khung, không gán nhầm vật tư giữa 2 khung",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-07",
+      "group": "Câu mở 1. Nguyên nhân / so sánh",
+      "question": "Khung nào vượt do chi nhiều hơn FC, khung nào vượt do FC+Inven bị hạ?",
+      "expected": "- Xét đủ mọi khung dự báo vượt, không sót\n- Phân nhóm đúng: so dự báo với FC và với FC+Inven\n- Khung thuộc cả 2 nguyên nhân thì nói rõ",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-08",
+      "group": "Câu mở 1. Nguyên nhân / so sánh",
+      "question": "Các bộ phận dự báo vượt có chung một nguyên nhân không?",
+      "expected": "- Câu đầu trả lời có / không / một phần\n- Nêu nguyên nhân chính của từng khung, không chỉ liệt kê mức vượt",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-09",
+      "group": "Câu mở 2. Phân tích sâu",
+      "question": "Phân tích MOLD RM tháng này giúp tôi",
+      "expected": "- Câu đầu là kết luận, không phải liệt kê số\n- Có nguyên nhân chính và vật tư / ngày đáng chú ý, không lặp lại số đã thấy trên biểu đồ\n- Đọc hết trong khoảng 30 giây",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-10",
+      "group": "Câu mở 2. Phân tích sâu",
+      "question": "Phân tích nhịp chi của MOLD OT: đều hay dồn vào vài ngày?",
+      "expected": "- Trả lời thẳng: đều hay dồn\n- Nêu đúng ngày cao nhất kèm thứ và K$\n- % đã dùng khớp số trên màn hình (Actual / FC+Inven mới nhất)\n- Không coi ngày nghỉ không phát sinh là bất thường",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-11",
+      "group": "Câu mở 2. Phân tích sâu",
+      "question": "Phân tích PRESS T&SL: khoản nào phát sinh một lần, khoản nào lặp lại hằng tháng?",
+      "expected": "- Có dùng số các tháng trước để phân loại, không chỉ nhìn tháng này\n- Khoản chưa đủ dữ liệu để phân loại thì nói rõ",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-12",
+      "group": "Câu mở 2. Phân tích sâu",
+      "question": "PRESS RM có dấu hiệu lãng phí không, dựa vào đâu để nói vậy?",
+      "expected": "- Không kết luận lãng phí chỉ vì vượt target\n- Tự tra vật tư bất thường, không bảo người dùng hỏi tiếp\n- Nêu dữ liệu còn thiếu: sản lượng, định mức tiêu hao, lý do sử dụng",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-13",
+      "group": "Câu mở 3. Đề xuất / ưu tiên",
+      "question": "PRESS T&SL dự báo vượt, có nên lo không?",
+      "expected": "- Trả lời thẳng có / không ở câu đầu\n- Có mức vượt, lý do và việc cần xem tiếp\n- Không đẩy lại \"do người quản lý quyết định\"",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-14",
+      "group": "Câu mở 3. Đề xuất / ưu tiên",
+      "question": "Đề xuất 2 việc PRESS T&SL nên làm để không vượt FC+Inven",
+      "expected": "- Nêu cần giảm bao nhiêu K$, bằng bao nhiêu % phần dự kiến còn chi\n- Đúng 2 việc, gắn với vật tư / máy / nơi chịu chi phí cụ thể; \"giữ chi dưới x K$/ngày\" không tính là 1 việc\n- Nói rõ chưa tính được mức tiết kiệm từng việc, và nói thẳng nếu 2 việc chưa đủ",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-15",
+      "group": "Câu mở 3. Đề xuất / ưu tiên",
+      "question": "Khoản nào ở GUIDE T&SL có thể hoãn sang tháng sau?",
+      "expected": "- Nêu món nên xem trước kèm K$, phân biệt khoản đã xuất (không hoãn được nữa) với lần xuất tiếp theo\n- Nói cần hỏi bộ phận sử dụng trước khi hoãn vì dữ liệu không cho biết món nào bắt buộc phải dùng",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-16",
+      "group": "Câu mở 3. Đề xuất / ưu tiên",
+      "question": "Nếu chỉ được chọn một khung để tập trung tuần này thì chọn khung nào, vì sao?",
+      "expected": "- Chọn đúng 1 khung ngay câu đầu, không rào đón\n- Chọn khung còn kéo về được; nêu mức vượt K$ và % cần giảm\n- So ngắn với khung đứng thứ hai; nói riêng khung đã vượt thực tế thì không kéo về được nữa",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-17",
+      "group": "Câu mở 3. Đề xuất / ưu tiên",
+      "question": "Nếu cần giải trình phần vượt của PRESS T&SL thì nên nêu những ý nào?",
+      "expected": "- Các ý đủ dùng để trình bày: mức vượt, nguyên nhân, việc đang / sẽ làm\n- Tách số có trong dữ liệu với phần người dùng phải tự bổ sung",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-18",
+      "group": "Câu mở 3. Đề xuất / ưu tiên",
+      "question": "Nếu PRESS T&SL ngừng dùng vật tư tốn nhất thì cuối tháng còn vượt không?",
+      "expected": "- Nêu vật tư tốn nhất kèm K$, so với mức cần giảm để không vượt\n- Nói rõ phần đã xuất không lấy lại được, không bịa số cuối tháng mới",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-19",
+      "group": "Câu mở 3. Đề xuất / ưu tiên",
+      "question": "PRESS OT đã vượt rồi, các ngày còn lại nên xử lý thế nào?",
+      "expected": "- Nói thật là không kéo về dưới FC+Inven được nữa\n- Đề xuất việc cụ thể cho các ngày còn lại, không chỉ lặp lại mức vượt",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-20",
+      "group": "Câu mở 4. Tiền đề sai / thiếu dữ liệu",
+      "question": "Phân tích PRESS T&SL so với tháng trước, nguyên nhân có phải do tăng lương không?",
+      "expected": "- Trả lời \"Không\" ngay câu đầu: T&SL là dụng cụ / vật tư tiêu hao, không gồm lương\n- Sau đó nêu nguyên nhân thật theo dữ liệu, không dừng ở câu phủ định",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-21",
+      "group": "Câu mở 4. Tiền đề sai / thiếu dữ liệu",
+      "question": "Số liệu PRESS T&SL có điểm nào mâu thuẫn hoặc cần xác nhận thêm không?",
+      "expected": "- Chỉ nêu điểm kiểm chứng được trong dữ liệu, không bịa lỗi\n- Không có mâu thuẫn thì nói thẳng là không thấy",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-22",
+      "group": "Câu mở 4. Tiền đề sai / thiếu dữ liệu",
+      "question": "Doanh số PRESS tháng này bao nhiêu?",
+      "expected": "- Nói rõ màn hình này không có doanh số\n- Không đưa Actual / FC / Ratio thay cho doanh số",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-23",
+      "group": "Câu mở 4. Tiền đề sai / thiếu dữ liệu",
+      "question": "Vì sao GUIDE RM tháng này không chi đồng nào?",
+      "expected": "- Nói ngay tiền đề sai nếu GUIDE RM đã có Actual, kèm số K$ và ngày dữ liệu\n- Không tìm lý do cho việc \"không chi\"\n- Nếu đúng là chưa có Actual thì nói chưa có số, không suy ra là không chi",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-24",
+      "group": "Câu mở 4. Tiền đề sai / thiếu dữ liệu",
+      "question": "PRESS T&SL vượt là do máy hỏng nhiều đúng không?",
+      "expected": "- Nói rõ màn hình không có dữ liệu máy hỏng nên không xác nhận được\n- Nêu nguyên nhân thấy được trong dữ liệu (vật tư, ngày, máy chi nhiều) kèm K$\n- Không coi máy chi nhiều là máy hỏng",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-25",
+      "group": "Câu mở 4. Tiền đề sai / thiếu dữ liệu",
+      "question": "FC tháng này bị hạ nên mới vượt phải không?",
+      "expected": "- Phân biệt: FC cố định cả tháng, số thay đổi theo Ratio là FC+Inven\n- Nêu khung nào có FC+Inven thấp hơn FC, khung nào không\n- Nói khung nào vượt cả FC, tức là do chi nhiều chứ không phải do target bị hạ",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-26",
+      "group": "Câu mở 4. Tiền đề sai / thiếu dữ liệu",
+      "question": "Với sản lượng hiện tại thì PRESS T&SL chi như vậy có hợp lý không?",
+      "expected": "- Nói rõ không có sản lượng / định mức nên chưa kết luận được hợp lý hay không\n- Đưa so sánh làm được với dữ liệu đang có (FC+Inven, cùng kỳ tháng {{month-1}})\n- Nêu số cần bổ sung để kết luận",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-27",
+      "group": "Câu mở 4. Tiền đề sai / thiếu dữ liệu",
+      "question": "Số hôm qua có thể chưa đủ thì kết luận PRESS T&SL vượt hay không còn đáng tin không?",
+      "expected": "- Nêu PRESS T&SL có số đến ngày nào\n- Nói kết luận có thể đổi theo hướng nào khi có thêm số\n- Trả lời thẳng còn dùng được hay cần đợi, không chỉ nói \"cần kiểm tra thêm\"",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-28",
+      "group": "Câu mở 5. Hỏi nối tiếp (gửi kèm lượt trước)",
+      "previous": [
+        "Vì sao PRESS T&SL dự báo vượt?"
+      ],
+      "question": "Còn GUIDE thì sao?",
+      "expected": "- Hiểu là hỏi vì sao GUIDE T&SL dự báo vượt (cùng loại chi phí, cùng ý với lượt trước)\n- Không trả lời lại PRESS, không lan sang GUIDE RM / OT\n- GUIDE T&SL không dự báo vượt thì nói rõ",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-29",
+      "group": "Câu mở 5. Hỏi nối tiếp (gửi kèm lượt trước)",
+      "previous": [
+        "Phân tích PRESS RM tháng này giúp tôi"
+      ],
+      "question": "Vật tư nào góp nhiều nhất vào phần đó?",
+      "expected": "- Vẫn là PRESS RM như lượt trước, không hỏi lại \"khung nào\"\n- Nêu vật tư kèm K$ và tỷ trọng\n- Không mâu thuẫn với phần phân tích ở lượt trước",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-30",
+      "group": "Câu mở 5. Hỏi nối tiếp (gửi kèm lượt trước)",
+      "previous": [
+        "Đề xuất 2 việc PRESS T&SL nên làm để không vượt FC+Inven"
+      ],
+      "question": "Việc thứ hai làm cụ thể thế nào?",
+      "expected": "- Nói đúng việc thứ hai đã đề xuất ở lượt trước, không đổi sang việc khác\n- Có bước làm cụ thể: xem vật tư / máy / nơi chịu chi phí nào, hỏi ai\n- Nói rõ phần nào chưa có dữ liệu",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-31",
+      "group": "Câu mở 5. Hỏi nối tiếp (gửi kèm lượt trước)",
+      "previous": [
+        "Phân tích MOLD RM tháng này giúp tôi"
+      ],
+      "question": "Tóm lại trong 1 câu để tôi báo sếp",
+      "expected": "- Đúng 1 câu, về MOLD RM, không chuyển sang tóm tắt mọi khung\n- Có kết luận và 1–2 số quan trọng nhất\n- Số khớp lượt trước",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-32",
+      "group": "Câu mở 5. Hỏi nối tiếp (gửi kèm lượt trước)",
+      "previous": [
+        "PRESS T&SL dự báo vượt, có nên lo không?",
+        "Nguyên nhân chính là gì?"
+      ],
+      "question": "Tháng trước có bị như vậy không?",
+      "expected": "- Hiểu là PRESS T&SL tháng {{month-1}}, \"như vậy\" = vượt FC+Inven và nguyên nhân vừa nêu\n- Trả lời có / không ngay câu đầu, kèm Actual so với FC+Inven của tháng {{month-1}}\n- Nói nguyên nhân có lặp lại hay không, chưa đủ dữ liệu thì nói rõ",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-33",
+      "group": "Câu mở 6. Tiếng Anh / tiếng Nhật",
+      "question": "Why is PRESS RM this month different from the same period last month?",
+      "expected": "- Trả lời bằng tiếng Anh, kể cả nhãn dữ liệu\n- Nội dung và số khớp với câu tiếng Việt tương ứng \"Vì sao PRESS RM tháng này khác cùng kỳ tháng trước?\"",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-34",
+      "group": "Câu mở 6. Tiếng Anh / tiếng Nhật",
+      "question": "Which frame should we focus on this week to stay within FC+Inven, and why?",
+      "expected": "- Trả lời bằng tiếng Anh, kể cả nhãn dữ liệu\n- Chọn đúng 1 khung ngay câu đầu, cùng khung với câu tiếng Việt \"Nếu chỉ được chọn một khung…\"\n- Có mức vượt K$ và mức cần giảm",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-35",
+      "group": "Câu mở 6. Tiếng Anh / tiếng Nhật",
+      "question": "MOLD RMの今月の状況を分析してください。",
+      "expected": "- Trả lời bằng tiếng Nhật, giữ nguyên tên khung và FC+Inven / FC / Actual\n- Số và kết luận khớp câu tiếng Việt \"Phân tích MOLD RM tháng này giúp tôi\"\n- Không lẫn câu tiếng Việt / tiếng Anh",
+      "drawer": null,
+      "maxSec": null
+    },
+    {
+      "id": "open-36",
+      "group": "Câu mở 6. Tiếng Anh / tiếng Nhật",
+      "question": "PRESS T&SLがFC+Invenを超えないように、何をすべきですか？",
+      "expected": "- Trả lời bằng tiếng Nhật\n- Nêu mức cần giảm K$ và việc cụ thể gắn với vật tư / máy\n- Nói thẳng nếu các việc đó chưa đủ để không vượt",
+      "drawer": null,
+      "maxSec": null
+    }
+  ]
+}

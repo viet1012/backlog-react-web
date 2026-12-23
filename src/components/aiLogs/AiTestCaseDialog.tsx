@@ -47,6 +47,8 @@ function AiTestCaseForm({
   const groups = groupsByScreen[screenKey] ?? []
   const [group, setGroup] = useState(initial?.group ?? groups[groups.length - 1] ?? '')
   const [question, setQuestion] = useState(initial?.question ?? '')
+  // mỗi dòng 1 câu
+  const [previous, setPrevious] = useState((initial?.previous ?? []).join('\n'))
   const [expected, setExpected] = useState(initial?.expected ?? '')
   const [drawer, setDrawer] = useState(drawerValue(initial?.drawer ?? null))
   const [maxSec, setMaxSec] = useState(initial?.maxSec == null ? '' : String(initial.maxSec))
@@ -66,11 +68,13 @@ function AiTestCaseForm({
   function handleSave() {
     if (!canSave) return
     const sec = Number(maxSec)
+    const previousQuestions = previous.split('\n').map((q) => q.trim()).filter(Boolean)
     onSave({
       id: initial?.id ?? newCaseId(),
       screenKey,
       group: group.trim(),
       question: question.trim(),
+      ...(previousQuestions.length > 0 ? { previous: previousQuestions } : {}),
       expected: expected.trim(),
       // màn hình khác Cost Monitoring không có drawer
       drawer: showDrawer ? parseDrawer(drawer) : null,
@@ -121,12 +125,22 @@ function AiTestCaseForm({
           <TextField
             size="small"
             label={labels.question}
+            helperText={labels.questionHelp}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             required
             autoFocus
             multiline
             minRows={2}
+          />
+
+          <TextField
+            size="small"
+            label={labels.previous}
+            helperText={labels.previousHelp}
+            value={previous}
+            onChange={(e) => setPrevious(e.target.value)}
+            multiline
           />
 
           <TextField

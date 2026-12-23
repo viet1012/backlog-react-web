@@ -49,6 +49,9 @@ import type {
 import { MascotCard } from './MascotCard'
 import { MascotChart } from './MascotChart'
 import { MascotMarkdown } from './MascotMarkdown'
+import { TranslateButton } from './TranslateButton'
+import { detectAnswerLang } from './answerLanguage'
+import { useAnswerTranslation } from './useAnswerTranslation'
 import { MascotSvg } from './MascotSvg'
 import type { MascotMood } from './MascotSvg'
 import { getScreenName } from './mascotMessages'
@@ -556,48 +559,14 @@ export function MascotChatPanel({
                 </AssistantRow>
               )
             }
-            const otherMonth = item.answeredMonth && item.answeredMonth !== viewingMonth
-              ? item.answeredMonth
-              : undefined
-            const canShowMonth = otherMonth !== undefined && monthControl?.months.includes(otherMonth) === true
             return (
-              // có bảng → dùng hết bề ngang panel (bảng tự cuộn ngang bên trong)
-              <AssistantRow
+              <AssistantAnswer
                 key={item.id}
-                full={hasMarkdownTable(item.text)}
-                stretch={(item.charts?.length ?? 0) > 0 || item.card !== undefined}
-              >
-                {item.card
-                  // có thẻ tóm tắt: thẻ ở đầu, phần chữ + chart gập lại sau nút "Xem giải thích"
-                  ? (
-                    <CardAnswer card={item.card}>
-                      <Bubble from="assistant" nested markdown>{item.text}</Bubble>
-                      {item.charts?.map((chart, index) => <MascotChart key={index} chart={chart} />)}
-                    </CardAnswer>
-                  )
-                  : (
-                    <>
-                      <Bubble from="assistant" nested markdown>{item.text}</Bubble>
-                      {item.charts?.map((chart, index) => <MascotChart key={index} chart={chart} />)}
-                    </>
-                  )}
-                {canShowMonth && (
-                  <Button
-                    size="small"
-                    variant="text"
-                    startIcon={<CalendarMonthOutlinedIcon sx={{ fontSize: '15px !important' }} />}
-                    onClick={() => monthControl?.select(otherMonth)}
-                    sx={{ mt: 0.25, px: 0.75, py: 0.125, minWidth: 0, fontSize: 11.5, textTransform: 'none' }}
-                  >
-                    {t.mascot.chat.showMonth(otherMonth)}
-                  </Button>
-                )}
-                <SourceChips
-                  sources={item.sources}
-                  answeredMonth={item.answeredMonth}
-                  viewingMonth={viewingMonth}
-                />
-              </AssistantRow>
+                item={item}
+                screenKey={screen.screenKey}
+                viewingMonth={viewingMonth}
+                monthControl={monthControl}
+              />
             )
           }
           return (
@@ -840,7 +809,7 @@ function SourceChips({ sources, answeredMonth, viewingMonth }: SourceChipsProps)
     : [labels.screenData]
 
   return (
-    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
+    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5 }}>
       {texts.map((text) => (
         <Chip
           key={text}
@@ -1361,6 +1330,65 @@ function AssistantRow({ mood = 'idle', pulse = false, full = false, stretch = fa
       </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
     </Stack>
+  )
+}
+
+interface AssistantAnswerProps {
+  item: Extract<ChatItem, { kind: 'assistant' }>
+  screenKey: string | undefined
+  viewingMonth?: string
+  monthControl: MascotMonthControl | null
+}
+
+/** Câu trả lời từ API: chữ / thẻ + biểu đồ, nút đổi tháng, nguồn đã tra, nút dịch */
+function AssistantAnswer({ item, screenKey, viewingMonth, monthControl }: AssistantAnswerProps) {
+  const { t } = useI18n()
+  const translationState = useAnswerTranslation(item.text, screenKey)
+  const { translation } = translationState
+  const text = translation?.text ?? item.text
+  const otherMonth = item.answeredMonth && item.answeredMonth !== viewingMonth
+    ? item.answeredMonth
+    : undefined
+  const canShowMonth = otherMonth !== undefined && monthControl?.months.includes(otherMonth) === true
+
+  const content = (
+    <>
+      <Bubble from="assistant" nested markdown>{text}</Bubble>
+      {item.charts?.map((chart, index) => <MascotChart key={index} chart={chart} />)}
+    </>
+  )
+
+  return (
+    // có bảng → dùng hết bề ngang panel (bảng tự cuộn ngang bên trong)
+    <AssistantRow
+      full={hasMarkdownTable(text)}
+      stretch={(item.charts?.length ?? 0) > 0 || item.card !== undefined}
+    >
+      {/* có thẻ tóm tắt: thẻ ở đầu, phần chữ + chart gập lại sau nút "Xem giải thích".
+          Đang xem bản dịch: thẻ chỉ có bản gốc → hiện phần chữ đầy đủ đã dịch thay cho thẻ */}
+      {item.card && !translation
+        ? <CardAnswer card={item.card}>{content}</CardAnswer>
+        : content}
+      {canShowMonth && (
+        <Button
+          size="small"
+          variant="text"
+          startIcon={<CalendarMonthOutlinedIcon sx={{ fontSize: '15px !important' }} />}
+          onClick={() => monthControl?.select(otherMonth)}
+          sx={{ mt: 0.25, px: 0.75, py: 0.125, minWidth: 0, fontSize: 11.5, textTransform: 'none' }}
+        >
+          {t.mascot.chat.showMonth(otherMonth)}
+        </Button>
+      )}
+      <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 0.5, mt: 0.5 }}>
+        <SourceChips
+          sources={item.sources}
+          answeredMonth={item.answeredMonth}
+          viewingMonth={viewingMonth}
+        />
+        <TranslateButton originalLang={detectAnswerLang(item.text)} state={translationState} />
+      </Stack>
+    </AssistantRow>
   )
 }
 
