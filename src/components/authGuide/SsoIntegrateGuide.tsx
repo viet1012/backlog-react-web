@@ -22,10 +22,12 @@ import {
   DialogTitle,
   IconButton,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
-import { useState, type ReactNode } from 'react'
+import { useDeferredValue, useState, type ReactNode } from 'react'
 
 import { DASHBOARD_URL } from '../../config/api'
 import { useI18n } from '../../i18n/useI18n'
@@ -46,6 +48,7 @@ import {
   SQL_GRANT,
   type SsoSiteInfo,
 } from './ssoReadme'
+import { SsoReadmeView } from './SsoReadmeView'
 
 // "Thêm SSO cho web khác" (tab SSO & Session): site X muốn dashboard bấm card là tự đăng nhập như backlog.
 // Theo web_stack/docs/SSO.md §5 và code thật ở backlog-be (ProductionControlSessionService.consumeSsoTicket,
@@ -185,6 +188,9 @@ export function SsoIntegrateGuide() {
   const [openCode, setOpenCode] = useState<boolean[]>([false, false, false, false, false])
   const [done, setDone] = useState<boolean[]>([])
   const [preview, setPreview] = useState(false)
+  const [previewMode, setPreviewMode] = useState<'view' | 'raw'>('view')
+  // Gõ ô thông tin site không bị khựng: README vẽ lại sau, ưu tiên ô nhập
+  const readme = useDeferredValue(preview ? buildFilledSsoReadme(en, site) : '')
   const [copied, setCopied] = useState<'' | 'readme' | 'checklist'>('')
 
   const color = {
@@ -397,14 +403,26 @@ export function SsoIntegrateGuide() {
 
       {/* README: xem trước + điền sẵn thông tin site (tùy chọn) — mở từ nút ở đầu trang */}
       <Dialog open={preview} onClose={() => setPreview(false)} fullWidth maxWidth="lg" scroll="paper">
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 6 }}>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 8, flexWrap: 'wrap' }}>
           <DescriptionOutlinedIcon color="primary" />
-          <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ minWidth: 0, flex: '1 1 260px' }}>
             <Typography sx={{ fontSize: TEXT.title, fontWeight: 800 }}>{en ? 'SSO integration README' : 'README tích hợp SSO'}</Typography>
             <Typography sx={{ fontSize: TEXT.small, color: 'text.secondary' }}>
               {en ? 'Fill in the site if you know it — the README updates on the right. All fields are optional.' : 'Biết thông tin site thì điền vào — README bên phải cập nhật ngay. Không điền cũng tải được.'}
             </Typography>
           </Box>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            color="primary"
+            value={previewMode}
+            onChange={(_, next: 'view' | 'raw' | null) => { if (next) setPreviewMode(next) }}
+            aria-label={en ? 'Display mode' : 'Chế độ xem'}
+            sx={{ '& .MuiToggleButton-root': { textTransform: 'none', gap: 0.75, px: 1.25, py: 0.5, fontSize: TEXT.small, fontWeight: 700, '& svg': { fontSize: 18 } } }}
+          >
+            <ToggleButton value="view"><VisibilityOutlinedIcon />Preview</ToggleButton>
+            <ToggleButton value="raw"><CodeRoundedIcon />Raw</ToggleButton>
+          </ToggleButtonGroup>
           <IconButton onClick={() => setPreview(false)} aria-label={en ? 'Close' : 'Đóng'} sx={{ position: 'absolute', right: 12, top: 12 }}>
             <CloseRoundedIcon />
           </IconButton>
@@ -432,23 +450,22 @@ export function SsoIntegrateGuide() {
             </Typography>
           </Box>
           <Box
-            component="pre"
             sx={{
-              m: 0,
-              p: 1.5,
               minWidth: 0,
+              p: previewMode === 'view' ? { xs: 1.5, md: 3 } : 1.5,
               borderRadius: 1.5,
               border: 1,
               borderColor: 'divider',
-              bgcolor: alpha(theme.palette.text.primary, dark ? 0.05 : 0.025),
-              fontFamily: codeFontFamily,
-              fontSize: 12.5,
-              lineHeight: 1.65,
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere',
+              bgcolor: 'background.paper',
             }}
           >
-            {buildFilledSsoReadme(en, site)}
+            {previewMode === 'view'
+              ? <SsoReadmeView markdown={readme} />
+              : (
+                <Box component="pre" sx={{ m: 0, fontFamily: codeFontFamily, fontSize: 12.5, lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                  {readme}
+                </Box>
+              )}
           </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 1.5, gap: 1, flexWrap: 'wrap' }}>
