@@ -1096,9 +1096,14 @@ export const vi: Messages = {
             machine: 'Máy',
             filteredBy: (date) => `Ngày ${date}`,
             count: (count) => `${count} giao dịch`,
-            allocation: (value) =>
-                `Act MTD còn gồm ${value} K$ phân bổ chung (F2 / HT2 / HT-G) và điều chỉnh – không có dòng giao dịch.`,
+            allocation: (value) => `Act MTD − tổng giao dịch = ${value} K$ (phần không có dòng giao dịch).`,
+            shared: (pct) => `Dùng chung ${pct}%`,
+            sharedTooltip: (pct, fullK) =>
+                `Chi phí chung của nhiều bộ phận: bộ phận này chịu ${pct}% của ${fullK} K$. Thành tiền đã nhân tỷ lệ, SL và đơn giá là của cả dòng xuất kho.`,
             empty: 'Không có giao dịch',
+            loading: 'Đang tải giao dịch…',
+            loadingSlow: 'Máy chủ trả lời chậm. KPI và chart đã xem được trong lúc chờ.',
+            timeout: (seconds) => `Máy chủ chưa trả bảng giao dịch sau ${seconds} giây.`,
             returnRow: 'Trả kho',
             partlyReturned: (returned, issued) => `Đã trả kho ${returned}/${issued}`,
             returnTooltip: (issued, issuedK, returned, returnedK, netK) =>
@@ -1125,6 +1130,9 @@ export const vi: Messages = {
                 clear: 'Xóa lọc',
                 cancel: 'Hủy',
                 apply: 'Áp dụng',
+                applyCount: (count) => `Áp dụng (${count})`,
+                pickHint: 'Tick giá trị cần xem, hoặc gõ rồi Enter để lọc mọi kết quả khớp',
+                maxValues: (max) => `Chọn tối đa ${max} giá trị – gõ thêm để thu hẹp`,
                 active: (count: number) => `Lọc ${count} cột`,
             },
             sort: {

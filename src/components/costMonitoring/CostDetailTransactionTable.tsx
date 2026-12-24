@@ -191,6 +191,35 @@ function ReturnBadge({ tx, isReturnRow }: { tx: CostDetailTransaction; isReturnR
   )
 }
 
+// Dòng chi phí chung (F2 / HT2 / HT-G): thành tiền = tiền của cả dòng × tỷ lệ bộ phận chịu
+function SharedBadge({ tx }: { tx: CostDetailTransaction }) {
+  const { t } = useI18n()
+  const labels = t.costDetail.tx
+  if (!tx.share) return null
+
+  const pct = formatNum(tx.share * 100, 1)
+  const fullK = tx.amountK == null ? '–' : formatNum(tx.amountK / tx.share, 3)
+
+  return (
+    <Tooltip arrow title={labels.sharedTooltip(pct, fullK)}>
+      <Chip
+        size="small"
+        variant="outlined"
+        label={labels.shared(pct)}
+        sx={{
+          ml: 0.75,
+          height: 20,
+          fontSize: 11,
+          fontWeight: 700,
+          verticalAlign: 'text-bottom',
+          color: 'text.secondary',
+          '& .MuiChip-label': { px: 0.7 },
+        }}
+      />
+    </Tooltip>
+  )
+}
+
 const headButtonSx = {
   all: 'unset',
   boxSizing: 'border-box',
@@ -319,7 +348,7 @@ export function CostDetailTransactionTable({
     return () => window.clearTimeout(timer)
   }, [search])
 
-  // lọc cột kiểu Excel (Ngày / Category / Cost center / Máy)
+  // lọc cột kiểu Excel (Ngày / Mã / Tên / Category / Cost center / Máy)
   const [columnFilters, setColumnFilters] = useState<ColumnFilters>({})
   const [openFilter, setOpenFilter] = useState<{ key: CostTxFacetColumn; anchor: HTMLElement } | null>(null)
   const activeFilterCount = Object.keys(columnFilters).length
@@ -369,7 +398,7 @@ export function CostDetailTransactionTable({
   const pairs = useMemo(() => pairLayout(items), [items])
   const total = data?.totalElements ?? 0
   const totalAmountK = data?.totalAmountK ?? null
-  // phân bổ chung chỉ có nghĩa với cả kỳ, không lọc
+  // chênh với Act MTD chỉ có nghĩa với cả kỳ, không lọc
   const allocationK = !filterDate && !hasConditions ? initial.allocationK : null
 
   const pageCount = Math.max(1, Math.ceil(total / rowsPerPage))
@@ -420,8 +449,8 @@ export function CostDetailTransactionTable({
           {totalAmountK != null && ` · ${formatNum(totalAmountK, 2)} K$`}
         </Typography>
 
-        {/* Act MTD gồm cả phân bổ chung → tổng giao dịch trực tiếp nhỏ hơn Act */}
-        {allocationK != null && allocationK !== 0 && (
+        {/* tổng bảng phải khớp Act MTD; dưới 0.1 K$ chỉ là lệch làm tròn (Act 1 số lẻ) */}
+        {allocationK != null && Math.abs(allocationK) >= 0.1 && (
           <Tooltip title={labels.allocation(formatNum(allocationK, 2))} arrow>
             <InfoOutlinedIcon sx={{ fontSize: 15, color: 'text.disabled', cursor: 'help' }} />
           </Tooltip>
@@ -603,8 +632,15 @@ export function CostDetailTransactionTable({
                 active={Boolean(columnFilters.date)}
                 onOpen={(event) => setOpenFilter({ key: 'date', anchor: event.currentTarget })}
               />
-              <TableCell sx={headSx}>{labels.code}</TableCell>
-              <TableCell sx={headSx}>{labels.name}</TableCell>
+              {(['code', 'name'] as const).map((key) => (
+                <FilterHead
+                  key={key}
+                  label={labels[key]}
+                  ariaLabel={labels.filter.title(labels[key])}
+                  active={Boolean(columnFilters[key])}
+                  onOpen={(event) => setOpenFilter({ key, anchor: event.currentTarget })}
+                />
+              ))}
               {optionalColumns.map((c) => (
                 <FilterHead
                   key={c.key}
@@ -705,6 +741,7 @@ export function CostDetailTransactionTable({
                   {tx.name ?? '–'}
                   {/* chỉ dòng xuất mang nhãn "Đã trả kho x/y"; dòng trả đã ghép cặp (↳) không cần nhãn */}
                   {tx.returns && !pair?.joined && <ReturnBadge tx={tx} isReturnRow={isReturnRow} />}
+                  <SharedBadge tx={tx} />
                 </TableCell>
                 {optionalColumns.map((c) => (
                   <TableCell key={c.key} sx={{ ...cellSx, wordBreak: 'break-word' }}>
@@ -743,7 +780,8 @@ export function CostDetailTransactionTable({
           // options về sau (đang tải) → popover tự đồng bộ nháp
           key={openFilter.key}
           anchorEl={openFilter.anchor}
-          label={openFilter.key === 'date' ? labels.date : optional.find((c) => c.key === openFilter.key)?.label ?? ''}
+          label={labels[openFilter.key]}
+          pick={openFilter.key === 'code' || openFilter.key === 'name'}
           formatValue={openFilter.key === 'date' ? (value) => dayjs(value).format('DD/MM/YYYY (ddd)') : undefined}
           options={filterOptions}
           selected={columnFilters[openFilter.key] ? new Set(columnFilters[openFilter.key]) : null}

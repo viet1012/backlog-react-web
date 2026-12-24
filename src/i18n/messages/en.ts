@@ -1202,9 +1202,14 @@ export const en = {
             machine: 'Machine',
             filteredBy: (date: string) => `Day ${date}`,
             count: (count: number) => `${count} transactions`,
-            allocation: (value: string) =>
-                `Act MTD also includes ${value} K$ of shared allocation (F2 / HT2 / HT-G) and adjustments – not listed as transactions.`,
+            allocation: (value: string) => `Act MTD − transaction total = ${value} K$ (not listed as transactions).`,
+            shared: (pct: string) => `Shared ${pct}%`,
+            sharedTooltip: (pct: string, fullK: string) =>
+                `Cost shared by several divisions: this division bears ${pct}% of ${fullK} K$. The amount is after the ratio; quantity and unit price are for the whole issue.`,
             empty: 'No transactions',
+            loading: 'Loading transactions…',
+            loadingSlow: 'The server is slow to answer. KPI and charts are ready meanwhile.',
+            timeout: (seconds: number) => `The server did not return the transactions within ${seconds} seconds.`,
             returnRow: 'Stock return',
             partlyReturned: (returned: string, issued: string) => `Returned to stock ${returned}/${issued}`,
             returnTooltip: (issued: string, issuedK: string, returned: string, returnedK: string, netK: string) =>
@@ -1231,6 +1236,9 @@ export const en = {
                 clear: 'Clear filter',
                 cancel: 'Cancel',
                 apply: 'Apply',
+                applyCount: (count: number) => `Apply (${count})`,
+                pickHint: 'Tick the values to show, or type and press Enter to keep every match',
+                maxValues: (max: number) => `Up to ${max} values – type more to narrow down`,
                 active: (count: number) => `${count} column filter${count > 1 ? 's' : ''}`,
             },
             sort: {

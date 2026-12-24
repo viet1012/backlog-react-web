@@ -133,6 +133,9 @@ export interface CostDetailTransaction {
     // (cùng mã + cost center, lần xuất gần nhất trước ngày trả, ưu tiên cùng máy) và xếp dòng trả
     // ngay dưới dòng xuất, theo tiền ròng của cặp.
     returns: CostDetailTransactionReturns | null
+    // dòng chi phí chung (F2 / HT2 / HT-G, chỉ T&SL): tỷ lệ bộ phận chịu 0..1, thành tiền đã nhân tỷ lệ,
+    // SL / đơn giá như nguồn; null = dòng trực tiếp
+    share: number | null
 }
 
 // Số của cặp: dòng xuất + các dòng trả ghép vào nó (cả kỳ, không theo bộ lọc của bảng).
@@ -157,7 +160,7 @@ export interface CostDetailTransactionPage {
     totalPages: number
     // tổng mọi dòng thỏa bộ lọc (không chỉ trang hiện tại), K$
     totalAmountK: number | null
-    // actMtd − tổng trực tiếp (phân bổ F2 / HT2 / HT-G + điều chỉnh); null khi lọc theo ngày
+    // actMtd − tổng bảng (bình thường chỉ lệch làm tròn); null khi lọc theo ngày
     allocationK: number | null
     items: CostDetailTransaction[]
 }

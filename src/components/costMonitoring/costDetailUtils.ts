@@ -91,3 +91,17 @@ export function formatPct(value: number | null | undefined, digits = 0) {
 export function formatSignedPct(value: number | null | undefined, digits = 1) {
   return value == null ? '–' : `${value > 0 ? '+' : ''}${value.toFixed(digits)}%`
 }
+
+// Giá trị được áp dụng khi bấm "Áp dụng" trong dropdown lọc cột.
+//   thường: mọi giá trị tick sẵn; đang gõ tìm → chỉ giữ giá trị khớp còn tick (giống Excel)
+//   pick (cột nhiều giá trị – mã / tên): chưa tick sẵn; giữ mọi giá trị đã tick kể cả ngoài kết quả tìm,
+//   chưa tick gì mà đang gõ tìm → mọi kết quả khớp
+export function chosenFilterValues(
+  draft: ReadonlySet<string>,
+  matches: string[],
+  searching: boolean,
+  pick: boolean,
+): Set<string> {
+  if (pick) return new Set(draft.size > 0 || !searching ? draft : matches)
+  return new Set(searching ? matches.filter((value) => draft.has(value)) : draft)
+}

@@ -9,6 +9,7 @@ import {
   Box,
   Button,
   Chip,
+  CircularProgress,
   IconButton,
   Skeleton,
   Stack,
@@ -485,6 +486,31 @@ function EmptyBox({ text, minHeight }: { text: string; minHeight: number }) {
 }
 
 
+// Bảng giao dịch đang tải: ghi rõ đang làm gì (khung xám trơn trông như bị lỗi); lâu thì nói thêm lý do
+const SLOW_AFTER_MS = 5000
+
+function TransactionsLoading() {
+  const { t } = useI18n()
+  const [slow, setSlow] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  return (
+    <Stack
+      role="status"
+      sx={{ flex: 1, minHeight: 200, alignItems: 'center', justifyContent: 'center', gap: 1, border: 1, borderColor: 'divider', borderRadius: 1 }}
+    >
+      <CircularProgress size={24} />
+      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.costDetail.tx.loading}</Typography>
+      {slow && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{t.costDetail.tx.loadingSlow}</Typography>}
+    </Stack>
+  )
+}
+
+
 // 2 chart của khung OT (tiền / giờ) hiện tooltip cùng ngày với nhau
 const OT_SYNC_ID = 'cost-ot'
 
@@ -738,7 +764,7 @@ export function CostDetailFocusView({
                 <Alert severity="error" action={retryAction}>{transactionsError}</Alert>
               ) : (
                 // KPI + chart đã có, bảng giao dịch còn đang tải
-                <Skeleton variant="rounded" sx={{ flex: 1, minHeight: 200 }} />
+                <TransactionsLoading />
               )}
             </Box>
           </>

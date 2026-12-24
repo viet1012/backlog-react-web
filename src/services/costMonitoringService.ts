@@ -326,6 +326,7 @@ function mapTransaction(tx: JsonRecord): CostDetailTransaction {
         costCenterName: text(tx.costCenterName),
         machine: text(tx.machine),
         returns: mapReturns(tx.returns),
+        share: num(tx.share),
     }
 }
 
@@ -462,7 +463,7 @@ function mapPace(value: unknown): CostDetailPace | null {
 // Tham số nhiều giá trị: lặp lại tên (category=A&category=B), "" = ô trống.
 // =========================================================
 
-export type CostTxFacetColumn = 'date' | 'category' | 'costCenter' | 'machine'
+export type CostTxFacetColumn = 'date' | 'code' | 'name' | 'category' | 'costCenter' | 'machine'
 export type CostTxSortField = 'date' | 'qty' | 'unitPrice' | 'amountK'
 
 export interface CostTxServerQuery {
@@ -504,6 +505,19 @@ function txParams(target: CostDetailTarget, query: CostTxServerQuery) {
     return params
 }
 
+// URL dài hơn mức này → POST form cùng tham số (chọn nhiều mã vật tư; Tomcat giới hạn 8 KB cho URL + header)
+const MAX_GET_QUERY = 4000
+
+function txFetch(path: string, params: URLSearchParams, init: RequestInit = {}) {
+    const query = params.toString()
+    return query.length > MAX_GET_QUERY
+        ? apiFetch(`${API_URL}${path}`, { ...init, method: 'POST', body: params })
+        : apiFetch(`${API_URL}${path}?${query}`, init)
+}
+
+// Mọi mã / tên vật tư của 1 khung trong 1 tháng (PRESS T&SL ~570) – tối đa BE cho phép (MAX_FACET_LIMIT)
+const FACET_LIMIT = 3000
+
 // Lỗi BE dạng { status, message } → dùng message
 async function errorOf(response: Response, fallback: string) {
     try {
@@ -521,14 +535,17 @@ export async function getCostTransactionsPage(
     page: number,
     size: number,
     signal?: AbortSignal,
+    // nút ↻: BE bỏ trang đang nhớ, đọc lại từ DB
+    refresh = false,
 ): Promise<CostDetailTransactionPage> {
 
     const params = txParams(target, query)
+    if (refresh) params.set('refresh', 'true')
     params.set('page', String(page))
     params.set('size', String(size))
 
     const startedAt = performance.now()
-    const response = await apiFetch(`${API_URL}/detail/transactions?${params}`, {
+    const response = await txFetch('/detail/transactions', params, {
         headers: { Accept: 'application/json' },
         signal,
     })
@@ -554,8 +571,10 @@ export async function getCostTransactionFacets(
 
     const params = txParams(target, { ...query, sort: null })
     params.set('column', column)
+    // các cột kia ít giá trị → mặc định của BE là đủ
+    if (column === 'code' || column === 'name') params.set('limit', String(FACET_LIMIT))
 
-    const response = await apiFetch(`${API_URL}/detail/transactions/facets?${params}`, {
+    const response = await txFetch('/detail/transactions/facets', params, {
         headers: { Accept: 'application/json' },
         signal,
     })
@@ -587,7 +606,7 @@ export async function exportCostTransactionsXlsx(
 
     onProgress?.(null)
 
-    const response = await apiFetch(`${API_URL}/detail/transactions/export?${txParams(target, query)}`)
+    const response = await txFetch('/detail/transactions/export', txParams(target, query))
 
     if (!response.ok) throw await errorOf(response, 'Cost Monitoring export failed')
 

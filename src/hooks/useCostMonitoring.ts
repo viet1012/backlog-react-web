@@ -73,18 +73,29 @@ function txKey(detail: CostDetailResponse | null, dataVersion: number) {
   return `${DETAIL_CACHE_PREFIX}tx|${detail.div}|${detail.chart}|${detail.asOfDate}|v${dataVersion}`
 }
 
-function loadFirstTransactions(detail: CostDetailResponse, signal: AbortSignal) {
+// Server treo → báo lỗi + nút Thử lại thay vì chờ mãi (useCachedQuery không tự hủy request)
+const TX_TIMEOUT_MS = 60_000
+
+async function loadFirstTransactions(detail: CostDetailResponse, signal: AbortSignal, force = false) {
   const to = detail.asOfDate!
-  return getCostTransactionsPage(
-    detail,
-    { from: `${to.slice(0, 7)}-01`, to, q: '', sort: null, filters: {} },
-    0,
-    COST_TX_DEFAULT_PAGE_SIZE,
-    signal,
-  )
+  const timeout = AbortSignal.timeout(TX_TIMEOUT_MS)
+
+  try {
+    return await getCostTransactionsPage(
+      detail,
+      { from: `${to.slice(0, 7)}-01`, to, q: '', sort: null, filters: {} },
+      0,
+      COST_TX_DEFAULT_PAGE_SIZE,
+      AbortSignal.any([signal, timeout]),
+      force,
+    )
+  } catch (err) {
+    if (timeout.aborted) throw new Error(getMessages().costDetail.tx.timeout(TX_TIMEOUT_MS / 1000), { cause: err })
+    throw err
+  }
 }
 
-// Actual − tổng trực tiếp (phân bổ chung), 2 chữ số – cùng cách tính với BE khi trả kèm trong /detail
+// Actual − tổng bảng giao dịch, 2 chữ số – cùng cách tính với BE khi trả kèm trong /detail
 function withAllocation(page: CostDetailTransactionPage, actMtd: number | null): CostDetailTransactionPage {
   if (actMtd == null || page.totalAmountK == null) return page
   return { ...page, allocationK: Math.round((actMtd - page.totalAmountK) * 100) / 100 }
@@ -188,7 +199,7 @@ export function useCostMonitoringDetail(
   const txReady = wantedTxKey !== null && settledTxKey === wantedTxKey
   const tx = useCachedQuery<CostDetailTransactionPage>(
     txReady ? wantedTxKey : null,
-    (signal) => loadFirstTransactions(detail!, signal),
+    (signal, force) => loadFirstTransactions(detail!, signal, force),
     {
       refreshKey: detailRefresh,
       freshMs: DETAIL_FRESH_MS,

@@ -11,6 +11,7 @@ import {
 } from '@mui/material'
 import { useMemo, useState } from 'react'
 import { TABULAR_NUMS } from './costChartConfig'
+import { chosenFilterValues } from './costDetailUtils'
 import { useI18n } from '../../i18n/useI18n'
 
 // giá trị rỗng của ô được lọc bằng key '' (hiện "(Trống)")
@@ -18,6 +19,8 @@ export const BLANK_VALUE = ''
 
 // render tối đa bấy nhiêu dòng (danh sách dài → gõ để tìm)
 const MAX_VISIBLE = 300
+// BE nhận tối đa bấy nhiêu giá trị / cột (CostMonitoringDetailService.MAX_FILTER_VALUES)
+const MAX_VALUES = 500
 
 export interface FilterOption {
   value: string
@@ -38,6 +41,8 @@ interface CostTxColumnFilterProps {
   truncatedTotal?: number | null
   // hiển thị giá trị (vd ngày ISO → "05/11/2026 (Thu)"); mặc định giữ nguyên
   formatValue?: (value: string) => string
+  // cột nhiều giá trị (mã / tên vật tư): không tick sẵn, chọn từng giá trị hoặc gõ tìm rồi Enter
+  pick?: boolean
   onApply: (selected: Set<string> | null) => void
   onClose: () => void
 }
@@ -56,6 +61,7 @@ export function CostTxColumnFilter({
   error = null,
   truncatedTotal = null,
   formatValue,
+  pick = false,
   onApply,
   onClose,
 }: CostTxColumnFilterProps) {
@@ -65,7 +71,7 @@ export function CostTxColumnFilter({
 
   // nháp: chỉ áp dụng khi bấm "Áp dụng"
   const [draft, setDraft] = useState<Set<string>>(
-    () => new Set(selected ?? options.map((o) => o.value)),
+    () => new Set(selected ?? (pick ? [] : options.map((o) => o.value))),
   )
   const [query, setQuery] = useState('')
 
@@ -73,17 +79,19 @@ export function CostTxColumnFilter({
   const [prevOptions, setPrevOptions] = useState(options)
   if (prevOptions !== options) {
     setPrevOptions(options)
-    if (selected === null) setDraft(new Set(options.map((o) => o.value)))
+    if (selected === null && !pick) setDraft(new Set(options.map((o) => o.value)))
   }
 
   const visible = useMemo(() => {
     const q = fold(query.trim())
-    return q
-      ? options.filter((o) => fold(display(o.value)).includes(q))
+    if (q) return options.filter((o) => fold(display(o.value)).includes(q))
+    // danh sách dài: giá trị đang lọc lên đầu, không phải đi tìm
+    return pick && selected
+      ? [...options.filter((o) => selected.has(o.value)), ...options.filter((o) => !selected.has(o.value))]
       : options
     // display chỉ phụ thuộc formatValue / labels
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [options, query, formatValue, labels.blank])
+  }, [options, query, formatValue, labels.blank, pick, selected])
 
   const allVisibleChecked = visible.length > 0 && visible.every((o) => draft.has(o.value))
   const someVisibleChecked = visible.some((o) => draft.has(o.value))
@@ -108,11 +116,12 @@ export function CostTxColumnFilter({
     })
   }
 
+  const chosen = chosenFilterValues(draft, visible.map((o) => o.value), query.trim() !== '', pick)
+  const tooManyChosen = chosen.size > MAX_VALUES && chosen.size !== options.length
+  const canApply = chosen.size > 0 && options.length > 0 && !tooManyChosen
+
   function apply() {
-    // đang gõ tìm → chỉ giữ các giá trị khớp (giống Excel)
-    const chosen = query.trim()
-      ? new Set(visible.filter((o) => draft.has(o.value)).map((o) => o.value))
-      : draft
+    if (!canApply) return
     // chọn đủ mọi giá trị = không lọc
     onApply(chosen.size === options.length ? null : chosen)
   }
@@ -124,7 +133,7 @@ export function CostTxColumnFilter({
       onClose={onClose}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-      slotProps={{ paper: { sx: { width: 300, mt: 0.5, display: 'flex', flexDirection: 'column', maxHeight: 440 } } }}
+      slotProps={{ paper: { sx: { width: pick ? 360 : 300, mt: 0.5, display: 'flex', flexDirection: 'column', maxHeight: 440 } } }}
     >
       <Box sx={{ px: 1.25, pt: 1, pb: 0.75 }}>
         <Typography sx={{ fontSize: 12.5, fontWeight: 800, mb: 0.75 }}>{labels.title(label)}</Typography>
@@ -144,6 +153,11 @@ export function CostTxColumnFilter({
             sx={{ flex: 1, fontSize: 12.5 }}
           />
         </Stack>
+        {pick && (
+          <Typography sx={{ fontSize: 11.5, color: tooManyChosen ? 'error.main' : 'text.secondary', mt: 0.5 }}>
+            {tooManyChosen ? labels.maxValues(MAX_VALUES) : labels.pickHint}
+          </Typography>
+        )}
       </Box>
 
       {error ? (
@@ -241,11 +255,11 @@ export function CostTxColumnFilter({
           size="small"
           variant="contained"
           disableElevation
-          disabled={draft.size === 0 || options.length === 0}
+          disabled={!canApply}
           onClick={apply}
           sx={{ textTransform: 'none' }}
         >
-          {labels.apply}
+          {pick && chosen.size > 0 ? labels.applyCount(chosen.size) : labels.apply}
         </Button>
       </Stack>
     </Popover>
