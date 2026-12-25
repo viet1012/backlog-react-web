@@ -226,7 +226,7 @@ public List<NewScreenRow> list() {
   },
   db: {
     title: 'DB · RolePerm',
-    code: `INSERT INTO F2_ProductionControl_RolePerm (App, Role, Feature, Actions)
+    code: `INSERT INTO F2_ProductionControl_RolePerm (AppCode, RoleCode, Feature, Actions)
 VALUES ('PCW', 'PC', 'NEW_SCREEN', 'V,X');`,
   },
 }
