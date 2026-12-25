@@ -58,6 +58,9 @@ interface CostDetailDailyChartProps {
 
 const ABNORMAL_COLOR = '#F59E0B'
 
+// Lớp vẽ của đường target ngày: trên cột (Recharts bar = 300), dưới các đường lũy kế (line = 400)
+const TARGET_LINE_Z = 350
+
 // thành phần bật / tắt được qua legend
 type SeriesKey = 'daily' | 'under' | 'over' | 'target' | 'cum' | 'fc' | 'fluct'
 const NO_DAYS: string[] = []
@@ -162,7 +165,7 @@ export function CostDetailDailyChart({
   const barColor = dark ? '#93C5FD' : '#9DC3E6'
   const overColor = dark ? '#F87171' : '#EF4444'
   const underColor = dark ? '#4ADE80' : '#22C55E'
-  const targetColor = dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.28)'
+  const targetColor = dark ? '#CBD5E1' : '#64748B'
   const lineColor = seriesColorOf('actMtd', dark)
   const fcColor = seriesColorOf('fcTgt', dark)
   const fluctColor = seriesColorOf('fluctTgt', dark)
@@ -735,15 +738,13 @@ export function CostDetailDailyChart({
               cursor={{ fill: alpha(theme.palette.text.primary, 0.05) }}
             />
 
-            {/* Target chi trong ngày (Fluct / số ngày) – vùng xám mờ phía sau cột */}
+            {/* Target chi trong ngày (Fluct / số ngày) – vùng xám mờ phía sau cột; đường nét đứt vẽ riêng, trước cột */}
             {hasTarget && (
               <Area
                 yAxisId="day"
                 type="linear"
                 dataKey="dayTargetArea"
-                stroke={targetColor}
-                strokeWidth={1.25}
-                strokeDasharray="3 3"
+                stroke="none"
                 fill={alpha(theme.palette.text.primary, dark ? 0.08 : 0.06)}
                 dot={false}
                 activeDot={false}
@@ -791,6 +792,41 @@ export function CostDetailDailyChart({
               })}
               <LabelList dataKey="daily" content={renderBarLabel} />
             </Bar>
+
+            {/* Đường target ngày nằm trước cột: viền màu nền bên dưới để nét đứt đọc được trên cột đỏ / xanh.
+                Không nhận chuột để vẫn bấm được cột phía sau */}
+            {hasTarget && (
+              <Line
+                yAxisId="day"
+                type="linear"
+                dataKey="dayTargetArea"
+                zIndex={TARGET_LINE_Z}
+                stroke={theme.palette.background.paper}
+                strokeWidth={3.5}
+                strokeOpacity={0.85}
+                dot={false}
+                activeDot={false}
+                isAnimationActive={false}
+                pointerEvents="none"
+                hide={!shown('target')}
+              />
+            )}
+            {hasTarget && (
+              <Line
+                yAxisId="day"
+                type="linear"
+                dataKey="dayTargetArea"
+                zIndex={TARGET_LINE_Z}
+                stroke={targetColor}
+                strokeWidth={1.5}
+                strokeDasharray="3 3"
+                dot={false}
+                activeDot={false}
+                isAnimationActive={false}
+                pointerEvents="none"
+                hide={!shown('target')}
+              />
+            )}
 
             {/* FC / FC+Inven lũy kế theo ngày làm việc (ngày nghỉ đi ngang); vẽ trước để actual nằm trên */}
             {fcTgt != null && (
