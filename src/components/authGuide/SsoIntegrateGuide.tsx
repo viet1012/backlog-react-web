@@ -4,34 +4,22 @@ import CheckBoxRoundedIcon from '@mui/icons-material/CheckBoxRounded'
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import CodeRoundedIcon from '@mui/icons-material/CodeRounded'
-import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
-import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded'
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import {
   Box,
   Button,
   ButtonBase,
   Collapse,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
-import { useDeferredValue, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { DASHBOARD_URL } from '../../config/api'
 import { useI18n } from '../../i18n/useI18n'
-import { codeFontFamily } from '../machineLocator/machineLocatorColors'
 import { Code, CodeBlock, SectionLink } from './AuthGuideParts'
 import {
   buildFilledSsoReadme,
@@ -48,7 +36,7 @@ import {
   SQL_GRANT,
   type SsoSiteInfo,
 } from './ssoReadme'
-import { SsoReadmeView } from './SsoReadmeView'
+import { ReadmeDialog, type ReadmeField } from './ReadmeDialog'
 
 // "Thêm SSO cho web khác" (tab SSO & Session): site X muốn dashboard bấm card là tự đăng nhập như backlog.
 // Theo web_stack/docs/SSO.md §5 và code thật ở backlog-be (ProductionControlSessionService.consumeSsoTicket,
@@ -188,10 +176,6 @@ export function SsoIntegrateGuide() {
   const [openCode, setOpenCode] = useState<boolean[]>([false, false, false, false, false])
   const [done, setDone] = useState<boolean[]>([])
   const [preview, setPreview] = useState(false)
-  const [previewMode, setPreviewMode] = useState<'view' | 'raw'>('view')
-  // Gõ ô thông tin site không bị khựng: README vẽ lại sau, ưu tiên ô nhập
-  const readme = useDeferredValue(preview ? buildFilledSsoReadme(en, site) : '')
-  const [copied, setCopied] = useState<'' | 'readme' | 'checklist'>('')
 
   const color = {
     it: dark ? '#FBBF24' : '#B45309',
@@ -200,17 +184,6 @@ export function SsoIntegrateGuide() {
   }
   const fill = (text: string) => fillSiteInfo(text, site)
   const filled = siteInfoFilled({ ...site, dashboard: site.dashboard === DASHBOARD_URL ? '' : site.dashboard })
-
-  async function copy(kind: 'readme' | 'checklist') {
-    const text = kind === 'readme' ? buildFilledSsoReadme(en, site) : fill(en ? CHECKLIST_EN : CHECKLIST_VI)
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(kind)
-      window.setTimeout(() => setCopied(''), 1500)
-    } catch {
-      // clipboard bị chặn → bỏ qua
-    }
-  }
 
   const steps: Step[] = [
     {
@@ -312,7 +285,7 @@ export function SsoIntegrateGuide() {
   const allCodeOpen = openCode.every(Boolean)
   const doneCount = checks.filter((_, i) => done[i]).length
 
-  const fields: { key: keyof SsoSiteInfo; label: string; placeholder: string }[] = [
+  const fields: ReadmeField<keyof SsoSiteInfo>[] = [
     { key: 'name', label: en ? 'Site name' : 'Tên site', placeholder: en ? 'e.g. F2 Warehouse' : 'vd Kho F2' },
     { key: 'appCode', label: en ? 'App code (UsedBy)' : 'Mã app (UsedBy)', placeholder: 'vd WHF2' },
     { key: 'url', label: en ? 'Site URL (card url)' : 'URL site (url của card)', placeholder: 'http://192.168.x.x:port' },
@@ -402,85 +375,21 @@ export function SsoIntegrateGuide() {
       </Box>
 
       {/* README: xem trước + điền sẵn thông tin site (tùy chọn) — mở từ nút ở đầu trang */}
-      <Dialog open={preview} onClose={() => setPreview(false)} fullWidth maxWidth="lg" scroll="paper">
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 8, flexWrap: 'wrap' }}>
-          <DescriptionOutlinedIcon color="primary" />
-          <Box sx={{ minWidth: 0, flex: '1 1 260px' }}>
-            <Typography sx={{ fontSize: TEXT.title, fontWeight: 800 }}>{en ? 'SSO integration README' : 'README tích hợp SSO'}</Typography>
-            <Typography sx={{ fontSize: TEXT.small, color: 'text.secondary' }}>
-              {en ? 'Fill in the site if you know it — the README updates on the right. All fields are optional.' : 'Biết thông tin site thì điền vào — README bên phải cập nhật ngay. Không điền cũng tải được.'}
-            </Typography>
-          </Box>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            color="primary"
-            value={previewMode}
-            onChange={(_, next: 'view' | 'raw' | null) => { if (next) setPreviewMode(next) }}
-            aria-label={en ? 'Display mode' : 'Chế độ xem'}
-            sx={{ '& .MuiToggleButton-root': { textTransform: 'none', gap: 0.75, px: 1.25, py: 0.5, fontSize: TEXT.small, fontWeight: 700, '& svg': { fontSize: 18 } } }}
-          >
-            <ToggleButton value="view"><VisibilityOutlinedIcon />Preview</ToggleButton>
-            <ToggleButton value="raw"><CodeRoundedIcon />Raw</ToggleButton>
-          </ToggleButtonGroup>
-          <IconButton onClick={() => setPreview(false)} aria-label={en ? 'Close' : 'Đóng'} sx={{ position: 'absolute', right: 12, top: 12 }}>
-            <CloseRoundedIcon />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent dividers sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '280px minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, position: { md: 'sticky' }, top: 0 }}>
-            <Typography sx={{ fontSize: TEXT.small, fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              {en ? 'Site info (optional)' : 'Thông tin site (tùy chọn)'}
-            </Typography>
-            {fields.map((f) => (
-              <TextField
-                key={f.key}
-                size="small"
-                label={f.label}
-                placeholder={f.placeholder}
-                value={site[f.key]}
-                onChange={(e) => setSite((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-            ))}
-            <Typography sx={{ fontSize: 12.5, color: 'text.secondary', lineHeight: 1.55 }}>
-              {filled
-                ? (en ? `${filled} value(s) filled in. Empty fields stay as <…> for the developer to fill.` : `Đã điền ${filled} thông tin. Ô trống giữ chỗ <…> để dev tự điền.`)
-                : (en ? 'Empty fields stay as <…> for the developer to fill.' : 'Ô trống giữ chỗ <…> để dev tự điền.')}
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              minWidth: 0,
-              p: previewMode === 'view' ? { xs: 1.5, md: 3 } : 1.5,
-              borderRadius: 1.5,
-              border: 1,
-              borderColor: 'divider',
-              bgcolor: 'background.paper',
-            }}
-          >
-            {previewMode === 'view'
-              ? <SsoReadmeView markdown={readme} />
-              : (
-                <Box component="pre" sx={{ m: 0, fontFamily: codeFontFamily, fontSize: 12.5, lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                  {readme}
-                </Box>
-              )}
-          </Box>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 1.5, gap: 1, flexWrap: 'wrap' }}>
-          <Button startIcon={copied === 'checklist' ? <CheckRoundedIcon /> : <ContentCopyRoundedIcon />} onClick={() => void copy('checklist')} sx={{ textTransform: 'none' }}>
-            {copied === 'checklist' ? (en ? 'Copied' : 'Đã sao chép') : (en ? 'Copy short checklist (for chat)' : 'Sao chép checklist ngắn (dán chat)')}
-          </Button>
-          <Box sx={{ flex: 1 }} />
-          <Button variant="outlined" startIcon={copied === 'readme' ? <CheckRoundedIcon /> : <ContentCopyRoundedIcon />} onClick={() => void copy('readme')} sx={{ textTransform: 'none' }}>
-            {copied === 'readme' ? (en ? 'Copied' : 'Đã sao chép') : (en ? 'Copy README' : 'Sao chép README')}
-          </Button>
-          <Button variant="contained" startIcon={<DownloadRoundedIcon />} onClick={() => downloadSsoReadme(en, site)} sx={{ textTransform: 'none', fontWeight: 700 }}>
-            {en ? 'Download README (.md)' : 'Tải README (.md)'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ReadmeDialog
+        open={preview}
+        onClose={() => setPreview(false)}
+        title={en ? 'SSO integration README' : 'README tích hợp SSO'}
+        fields={fields}
+        values={site}
+        onChange={(key, value) => setSite((prev) => ({ ...prev, [key]: value }))}
+        filled={filled}
+        markdown={preview ? buildFilledSsoReadme(en, site) : ''}
+        onDownload={() => downloadSsoReadme(en, site)}
+        extraCopy={{
+          label: en ? 'Copy short checklist (for chat)' : 'Sao chép checklist ngắn (dán chat)',
+          text: fill(en ? CHECKLIST_EN : CHECKLIST_VI),
+        }}
+      />
 
       {/* 3. Trước khi bắt đầu */}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>

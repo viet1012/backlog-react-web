@@ -575,6 +575,7 @@ URL của Remain PO Control đang hard-code trong [src/pages/planning/RemainPoCo
 - **Chặn route** ở frontend bằng [ProtectedRoute](src/components/auth/ProtectedRoute.tsx) và [RoleRoute](src/components/auth/RoleRoute.tsx).
 - **Ẩn/hiện menu** theo `roles` khai báo trong [sidebarConfig.tsx](src/components/layout/sidebarConfig.tsx).
 - **Quản lý quyền không cần SQL**: *Admin › Phân quyền › Quản lý quyền* (cần `PERMISSION / V`, sửa cần `E`; ADMIN có sẵn). Tick quyền Feature × V/C/E/D/X cho từng role, thêm/xóa dòng gán role (Assign), tra quyền thực tế của 1 MSNV. Ghi thẳng `F2_ProductionControl_RolePerm` / `_Assign` (app PCW) qua API `backlog-be` `/api/production-control/admin/permissions`. Chạy lại `sql/f2_pc_permission_seed.sql` ở BE sẽ **xóa** mọi quyền thêm qua màn này.
+- **Làm phân quyền giống vậy cho site khác**: *Admin › Phân quyền › Cách hoạt động › Đăng nhập & quyền* → **Tải README** (file .md cho dev hoặc AI: prompt, SQL, code mẫu, checklist). Nội dung sinh từ [permReadme.ts](src/components/authGuide/permReadme.ts); đổi cách phân quyền thì sửa cả file này.
 
 > Phân quyền ở frontend chỉ để điều hướng giao diện. Mọi kiểm tra quyền thật phải nằm ở backend.
 

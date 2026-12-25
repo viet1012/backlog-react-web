@@ -7,7 +7,7 @@ import { codeFontFamily } from '../machineLocator/machineLocatorColors'
 import { CodeBlock } from './AuthGuideParts'
 import type { CodeLang } from './codeHighlight'
 
-// README SSO dạng đã định dạng (hộp thoại "Xem trước"): tiêu đề, bảng, checklist, khối code có màu + nút copy.
+// README (SSO, phân quyền) dạng đã định dạng (hộp thoại "Xem trước"): tiêu đề, bảng, checklist, khối code có màu + nút copy.
 // Không dùng rehype-raw → các chỗ <…> chưa điền hiện như chữ thường, không bị hiểu là HTML.
 
 const FENCES: Record<string, { title: string; lang: CodeLang }> = {
@@ -64,7 +64,7 @@ const readmeSx: SxProps<Theme> = {
 }
 
 // memo: gõ vào ô thông tin site không vẽ lại README (~400 dòng) khi nội dung chưa đổi
-export const SsoReadmeView = memo(function SsoReadmeView({ markdown }: { markdown: string }) {
+export const ReadmeView = memo(function ReadmeView({ markdown }: { markdown: string }) {
   return (
     <Box sx={readmeSx}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{markdown}</ReactMarkdown>

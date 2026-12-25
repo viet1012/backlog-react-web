@@ -4,6 +4,8 @@
 // backlog-be (ProductionControlSessionRepository.consumeSsoTicket, ProductionControlAuthService.exchangeSsoTicket),
 // backlog-web (main.tsx, authService.consumeSsoTicketFromUrl, services/ssoRedirect.ts).
 
+import { downloadMarkdown, fence, readmeSlug } from './readmeUtils'
+
 export const SQL_GRANT = `USE F2Database;
 -- site chỉ cần đọc + đánh dấu ticket đã dùng
 GRANT SELECT, UPDATE ON dbo.F2_ProductionControl_SsoTicket TO [<user DB của site>];`
@@ -56,7 +58,7 @@ if (ticket) {
 }
 renderApp()`
 
-export const JS_SILENT = `// Chưa có token (hoặc /me → 401) -> sang dashboard xin vé, quay về kèm ?sso_ticket
+export const JS_SILENT = `// Chưa có token (hoặc /me → 401) -> sang dashboard xin ticket, quay về kèm ?sso_ticket
 // Bản đầy đủ: backlog-web src/services/ssoRedirect.ts
 const DASHBOARD_URL = import.meta.env.VITE_DASHBOARD_URL   // trống = tắt
 function redirectToDashboardSso() {
@@ -77,8 +79,6 @@ if (!hasToken() && redirectToDashboardSso()) { /* đang chuyển trang: không r
 
 export const SQL_ENABLE = `UPDATE KVH.dbo.F2_websites SET sso_enabled = 1 WHERE url LIKE '<url của site>%';
 SELECT id, name, url, sso_enabled FROM KVH.dbo.F2_websites WHERE sso_enabled = 1;`
-
-const fence = (lang: string, code: string) => `\`\`\`${lang}\n${code}\n\`\`\``
 
 const FLOW = `BẤM CARD (luôn có)
   Dashboard ──POST /api/auth/sso/ticket { websiteId } + Bearer──▶ dev_manager_be
@@ -117,9 +117,9 @@ const PROMPT_VI = `Đọc docs/SSO-INTEGRATION.md rồi thêm SSO từ IT PRO Da
 2. Điền các tham số <…> ở §2 bằng giá trị tìm được trong repo. Giá trị nào không chắc thì hỏi tôi,
    không tự bịa.
 3. Đề xuất kế hoạch cho bước 2, 3, 4 ở §5: liệt kê file sẽ sửa / tạo. Chờ tôi duyệt rồi mới code.
-4. Code đúng hợp đồng §4 và quy tắc §6. Dùng lại hàm tạo phiên của login hiện có, không viết luồng
+4. Code đúng đặc tả §4 và quy tắc §6. Dùng lại hàm tạo phiên của login hiện có, không viết luồng
    phiên mới. Không sửa dashboard, dev_manager_be hay bảng ticket.
-5. Thêm unit test băm với giá trị mẫu §4.6 và test endpoint trả 401 khi ticket sai.
+5. Thêm unit test hàm hash với giá trị mẫu §4.6 và test endpoint trả 401 khi ticket sai.
 6. Cuối cùng in ra: file đã sửa; việc IT cần làm (bước 1 và 5, SQL đã điền tham số);
    cách tự kiểm tra theo §8.`
 
@@ -213,7 +213,7 @@ function enPlaceholders(text: string): string {
 }
 
 /** README.md tích hợp SSO cho 1 site khác (tải về từ tab "Thêm SSO cho web khác").
- *  Viết cho cả người và trợ lý AI: prompt dán sẵn, tham số + YAML, hợp đồng không phụ thuộc ngôn ngữ,
+ *  Viết cho cả người và trợ lý AI: prompt dán sẵn, tham số + YAML, đặc tả kỹ thuật không phụ thuộc ngôn ngữ,
  *  quy tắc PHẢI / KHÔNG ĐƯỢC, lệnh kiểm tra. */
 export function buildSsoReadme(en: boolean): string {
   const today = new Date().toISOString().slice(0, 10)
@@ -465,10 +465,10 @@ ${fence('bash', CURL)}
   return `# SSO từ IT PRO Dashboard — hướng dẫn tích hợp cho \`<tên site>\`
 
 > Xuất từ Production Control › Admin › Phân quyền › SSO & Session ngày ${today}.
-> Dành cho **dev của site** và **trợ lý AI** (Claude Code, Copilot, Cursor…). Bản làm mẫu: Backlog (backlog-web + backlog-be).
+> Dành cho **dev của site** và **trợ lý AI** (Claude Code, Copilot, Cursor…). Mã nguồn tham chiếu: Backlog (backlog-web + backlog-be).
 > Chỗ nào còn dạng \`<…>\` là tham số chưa điền — xem §2.
 
-## 0. Dùng file này thế nào
+## 0. Cách sử dụng tài liệu
 
 **Người đọc:** đọc §1 (5 phút) → kiểm tra §3 → làm §5 theo thứ tự → test §8.
 
@@ -481,14 +481,14 @@ ${fence('text', PROMPT_VI)}
 - Mục tiêu: người dùng đã đăng nhập IT PRO Dashboard vào \`<tên site>\` mà không gõ mật khẩu — bấm card trên dashboard, hoặc (bước 4) mở thẳng địa chỉ site.
 - Phía dashboard (IT PRO Dashboard, dev_manager_be, \`sso.html\`, bảng ticket) **đã có sẵn — không sửa**.
 - Ticket **không chứa MSNV**: chỉ là 32 byte ngẫu nhiên. Dashboard ghi *"ticket này = MSNV X"* (dạng hash) vào bảng chung; BE của site tra đúng 1 lần.
-- Site phải làm: **BE** thêm 1 endpoint đổi ticket lấy phiên · **FE** nhận ticket lúc khởi động (+ nên làm: tự sang dashboard xin vé). **IT** cấp quyền bảng và bật cờ SSO.
+- Site phải làm: **BE** thêm 1 endpoint đổi ticket lấy phiên · **FE** nhận ticket lúc khởi động (+ nên làm: tự sang dashboard xin ticket). **IT** cấp quyền bảng và bật cờ SSO.
 
 | Bước | Ai | Việc | Bắt buộc |
 |---|---|---|---|
 | 1 | IT · DB | GRANT bảng ticket cho user DB của site | có |
 | 2 | Dev BE | Endpoint \`POST …/auth/sso/exchange\` | có |
 | 3 | Dev FE | Nhận \`?sso_ticket\` lúc khởi động | có |
-| 4 | Dev FE | Chưa có phiên → sang dashboard xin vé | nên làm |
+| 4 | Dev FE | Chưa có phiên → sang dashboard xin ticket | nên làm |
 | 5 | IT · DB | Bật \`sso_enabled\` (làm **cuối cùng**) | có |
 
 ## 2. Tham số
@@ -499,7 +499,7 @@ ${fence('text', PROMPT_VI)}
 |---|---|---|
 | Tên site | \`<tên site>\` | Tên hiển thị |
 | Mã app | \`<APP_CODE>\` | Tự đặt, viết hoa, ≤ 20 ký tự; ghi vào cột \`UsedBy\` để biết app nào đã đổi ticket (Backlog: \`PCW\`) |
-| Đoạn path API | \`<app>\` | Một phần path BE, vd \`/api/<app>/auth/sso/exchange\` |
+| Path prefix của API | \`<app>\` | Một phần path BE, vd \`/api/<app>/auth/sso/exchange\` |
 | URL site | \`<url site>\` | Đúng \`http(s)://host:port\` người dùng mở = \`F2_websites.url\` của card |
 | User DB của site | \`<user DB của site>\` | Trong connection string của BE |
 | URL dashboard | \`<dashboard>\` | Thư mục chứa \`sso.html\` của IT PRO Dashboard |
@@ -519,7 +519,7 @@ ${fence('sql', 'SELECT TOP 1 TicketHash FROM F2Database.dbo.F2_ProductionControl
 
 Thiếu điều kiện nào → cần thiết kế riêng, không áp dụng nguyên file này.
 
-## 4. Hợp đồng (không phụ thuộc ngôn ngữ)
+## 4. Đặc tả kỹ thuật (áp dụng cho mọi ngôn ngữ)
 
 ### 4.1 Luồng
 
@@ -558,7 +558,7 @@ ${fence('text', PSEUDO_BE)}
 
 ${fence('text', PSEUDO_FE)}
 
-### 4.6 Giá trị mẫu cho unit test băm
+### 4.6 Giá trị mẫu cho unit test hàm hash
 
 | Ticket | TicketHash |
 |---|---|
@@ -581,7 +581,7 @@ ${fence('sql', SQL_GRANT)}
 Kết quả: \`POST /api/<app>/auth/sso/exchange\` trả 200 + body như login, hoặc 401.
 
 - **Public** (thêm vào danh sách path public của filter xác thực), tự kiểm tra ticket.
-- Băm: SHA-256 của chuỗi UTF-8, **hex chữ thường** (64 ký tự) — phải khớp cách dev_manager_be lưu.
+- Hash: SHA-256 của chuỗi UTF-8, **hex chữ thường** (64 ký tự) — phải khớp cách dev_manager_be lưu.
 - Một lệnh \`UPDATE … OUTPUT INSERTED.EmpCode\` có điều kiện. 0 dòng → **401**. \`UsedBy\` = \`<APP_CODE>\`.
 - Có EmpCode → kiểm tra tài khoản còn hiệu lực → tạo phiên y như đăng nhập thành công → trả response giống \`/login\`.
 
@@ -602,7 +602,7 @@ Kết quả: mở \`<url site>?sso_ticket=…\` là vào thẳng, thanh địa c
 
 ${fence('ts', JS_FE)}
 
-### Bước 4 — Dev FE (nên làm): mở thẳng → sang dashboard xin vé
+### Bước 4 — Dev FE (nên làm): mở thẳng → sang dashboard xin ticket
 
 Kết quả: mở \`<url site>\` khi chưa đăng nhập (dashboard đang đăng nhập) là tự vào đúng trang đó.
 
@@ -619,7 +619,7 @@ ${fence('ts', JS_SILENT)}
 Kết quả: dashboard bắt đầu gửi ticket cho site.
 
 - Chỉ IT bật bằng SQL (không có nút). **Deploy bước 2–4 xong mới bật.**
-- Url của card phải cùng **http(s) + host + port** với địa chỉ người dùng mở — mở thẳng (bước 4) chỉ được cấp vé khi khớp (vd tên máy thay vì IP → 400 \`SSO_DISABLED\`).
+- Url của card phải cùng **http(s) + host + port** với địa chỉ người dùng mở — mở thẳng (bước 4) chỉ được cấp ticket khi khớp (vd tên máy thay vì IP → 400 \`SSO_DISABLED\`).
 
 ${fence('sql', SQL_ENABLE)}
 
@@ -629,7 +629,7 @@ ${fence('sql', SQL_ENABLE)}
 
 - Dùng ticket bằng **1 lệnh \`UPDATE … OUTPUT\` có điều kiện**. Không SELECT rồi mới UPDATE (2 request cùng lúc sẽ cùng lọt).
 - Lấy giờ trong SQL: \`DATEADD(HOUR, 7, SYSUTCDATETIME())\`. Không truyền giờ của máy BE.
-- Băm đúng: SHA-256 của chuỗi đã trim, mã UTF-8, **hex chữ thường**, 64 ký tự.
+- Hash đúng chuẩn: SHA-256 của chuỗi đã trim, mã UTF-8, **hex chữ thường**, 64 ký tự.
 - Dùng lại hàm tạo phiên của login, trả body giống \`/login\`.
 - FE xoá \`sso_ticket\` khỏi URL ngay, kể cả khi đổi lỗi.
 - FE đổi ticket **trước router** / trước khi kiểm tra đăng nhập.
@@ -644,7 +644,7 @@ ${fence('sql', SQL_ENABLE)}
 - Bật \`sso_enabled\` trước khi deploy bước 2–4.
 - Đặt \`Referrer-Policy: no-referrer\` (sso.html cần Referer để tự quay về).
 
-## 7. Gắn vào đâu (stack khác)
+## 7. Vị trí tích hợp theo nền tảng
 
 | Nền tảng | Gợi ý |
 |---|---|
@@ -658,11 +658,11 @@ ${fence('sql', SQL_ENABLE)}
 
 ## 8. Kiểm tra
 
-### 8.1 Lệnh nhanh (không cần dashboard)
+### 8.1 Kiểm tra nhanh bằng curl (không cần dashboard)
 
 ${fence('bash', CURL)}
 
-### 8.2 Xong khi
+### 8.2 Tiêu chí nghiệm thu
 
 - [ ] F5 dashboard → bấm card → Network: \`ticket\` 200
 - [ ] Tab mới: \`exchange\` 200 → vào thẳng trang chủ
@@ -681,7 +681,7 @@ ${fence('bash', CURL)}
 | \`ticket\` 500 permission / invalid object | GRANT bảng \`F2_ProductionControl_SsoTicket\` / chạy \`itpro_sso_ticket.sql\` |
 | Ra \`/login?returnUrl=…\`, không có \`exchange\` | Router chạy trước khi nhận ticket → đưa bước 3 lên trước router |
 | \`exchange\` 403 hoặc bị redirect | Endpoint còn nằm sau filter xác thực → thêm vào path public |
-| \`exchange\` 401 | Ticket đã dùng / quá hạn; nếu luôn luôn: băm lệch (hoa/thường, trim, encoding) hoặc 2 BE lệch quy ước giờ (phải là giờ VN) |
+| \`exchange\` 401 | Ticket đã dùng / quá hạn; nếu luôn luôn: hash không khớp (hoa/thường, trim, encoding) hoặc 2 BE lệch quy ước giờ (phải là giờ VN) |
 | Mở thẳng không ghé dashboard | Chưa làm bước 4 / chưa cấu hình URL dashboard / tab vừa thử < 60 giây / vừa đăng xuất |
 | \`sso.html\` 404 | Dashboard đang chạy bản web_stack cũ |
 | Về kèm \`sso_error=login_required\` | Dashboard trên trình duyệt này chưa đăng nhập |
@@ -694,7 +694,7 @@ ${fence('bash', CURL)}
 - Dashboard chỉ gửi ticket cho site đã đăng ký SSO (\`F2_websites\`, khớp origin).
 - Ticket đi dạng rõ trong LAN (http), như mọi token hiện nay.
 
-## 11. Bản làm mẫu
+## 11. Mã nguồn tham chiếu
 
 | Phần | File |
 |---|---|
@@ -752,8 +752,7 @@ export function siteInfoFilled(info: SsoSiteInfo): number {
 }
 
 function readmeFileName(info: SsoSiteInfo): string {
-  const slug = info.name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')
-    .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  const slug = readmeSlug(info.name)
   return slug ? `SSO-INTEGRATION-${slug}.md` : 'SSO-INTEGRATION.md'
 }
 
@@ -764,13 +763,5 @@ export function buildFilledSsoReadme(en: boolean, info: SsoSiteInfo = EMPTY_SITE
 
 /** Tải README về máy (không gửi đi đâu). */
 export function downloadSsoReadme(en: boolean, info: SsoSiteInfo = EMPTY_SITE_INFO): void {
-  const blob = new Blob([buildFilledSsoReadme(en, info)], { type: 'text/markdown;charset=utf-8' })
-  const href = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = href
-  a.download = readmeFileName(info)
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+  downloadMarkdown(buildFilledSsoReadme(en, info), readmeFileName(info))
 }

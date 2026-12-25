@@ -27,6 +27,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { uiTokens } from '../../theme/uiTokens'
 import { codeFontFamily } from '../machineLocator/machineLocatorColors'
+import { PermReadmeButtons } from './PermReadmeButtons'
 
 /*
  * Tab con "Cách hoạt động" của Phân quyền – cùng cách trình bày với tab "Luồng AI":
@@ -672,7 +673,7 @@ export function AuthFlowDiagram() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
       {/* Tiêu đề + chọn tình huống */}
       <Paper elevation={0} sx={{ ...cardSx, py: 1.25 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
           <Box
             sx={{
               width: 40,
@@ -687,10 +688,11 @@ export function AuthFlowDiagram() {
           >
             <ShieldOutlinedIcon fontSize="small" />
           </Box>
-          <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ flex: '1 1 280px', minWidth: 0 }}>
             <Typography sx={{ fontSize: 17, fontWeight: 800, lineHeight: 1.3 }}>{c.title}</Typography>
             <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{c.subtitle}</Typography>
           </Box>
+          <PermReadmeButtons />
         </Box>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap', mt: 1.25 }}>

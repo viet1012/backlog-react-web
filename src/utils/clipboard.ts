@@ -52,6 +52,40 @@ function legacyCopy(text: string): boolean {
   }
 }
 
+/**
+ * Chép 1 đoạn chữ. Trả về false nếu bị chặn.
+ * Trên http dùng sự kiện `copy` thay vì textarea ẩn: chạy được cả khi đang mở hộp thoại MUI (hộp thoại giữ focus).
+ */
+export async function copyText(text: string): Promise<boolean> {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // bị chặn quyền → thử cách cũ
+    }
+  }
+
+  let done = false
+  const onCopy = (event: ClipboardEvent) => {
+    if (!event.clipboardData) return
+    event.clipboardData.setData('text/plain', text)
+    event.preventDefault()
+    event.stopPropagation()
+    done = true
+  }
+
+  document.addEventListener('copy', onCopy, true)
+  try {
+    document.execCommand('copy')
+  } catch {
+    done = false
+  } finally {
+    document.removeEventListener('copy', onCopy, true)
+  }
+  return done
+}
+
 /** Chép bảng (TSV + HTML khi trình duyệt cho phép). Trả về false nếu bị chặn. */
 export async function copyTable(header: string[], body: string[][], footer: string[][] = []): Promise<boolean> {
   const text = tableToTsv([header, ...body, ...footer])

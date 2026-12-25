@@ -23,6 +23,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { CODE_COLORS, detectLang, tokenize, type CodeLang } from './codeHighlight'
 import { codeFontFamily } from '../machineLocator/machineLocatorColors'
 import { uiTokens } from '../../theme/uiTokens'
+import { copyText } from '../../utils/clipboard'
 import { useAuthGuideNav } from './authGuideNav'
 import { AUTH_GUIDE_SECTIONS, authSectionLabel, type AuthGuideSection } from './authGuideSections'
 
@@ -232,13 +233,9 @@ export function CodeBlock({ title, code, lang }: CodeBlockProps) {
   const copiedLabel = language === 'en' ? 'Copied' : 'Đã sao chép'
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
-    } catch {
-      // clipboard bị chặn → bỏ qua
-    }
+    if (!(await copyText(code))) return
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1500)
   }
 
   return (
