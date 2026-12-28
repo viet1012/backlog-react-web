@@ -411,7 +411,9 @@ function OtImportDialogBody({ open, month, onClose, onImported }: CostOtImportDi
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1.25, py: 2, justifyContent: 'center' }}>
         <CircularProgress size={18} />
         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-          {busy === 'preview' ? labels.previewing : labels.importing}
+          {busy === 'preview'
+            ? (source?.kind === 'share' ? labels.previewingShare : labels.previewing)
+            : labels.importing}
         </Typography>
       </Stack>
     )

@@ -992,6 +992,7 @@ export const en = {
         allMonths: 'Load all months in the file',
         onlyMonth: (month: string) => `unchecked: month ${month} only`,
         previewing: 'Reading file… (large files can take 5–15 seconds)',
+        previewingShare: 'Copying the latest file from the server, then reading… (may take 10–30 seconds)',
         importing: 'Loading OT…',
         preview: {
             title: 'Preview',

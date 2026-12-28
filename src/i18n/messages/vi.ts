@@ -886,6 +886,7 @@ export const vi: Messages = {
         allMonths: 'Nạp tất cả các tháng trong file',
         onlyMonth: (month) => `bỏ chọn: chỉ tháng ${month}`,
         previewing: 'Đang đọc file… (file lớn có thể mất 5–15 giây)',
+        previewingShare: 'Đang chép file mới nhất từ server rồi đọc… (có thể mất 10–30 giây)',
         importing: 'Đang nạp OT…',
         preview: {
             title: 'Xem trước',
