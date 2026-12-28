@@ -1630,6 +1630,8 @@ export const vi: Messages = {
         title: 'Machine Locator',
         subtitle: 'Vị trí máy',
         subtitleWithLayout: (name) => `Vị trí máy — ${name}`,
+        factory3dTab: 'Mặt bằng 3D',
+        factory3dSubtitle: 'Dựng mô hình 3D của xưởng từ bản vẽ 2D, chỉnh sửa và xuất cho Blender',
         spatrolFlowTab: 'Luồng xuất S-Patrol',
         spatrolFlowSubtitle: 'Nút “Xuất S-Patrol” đưa vị trí máy sang app S-Patrol như thế nào',
         switchLayoutTitle: 'Chuyển layout?',

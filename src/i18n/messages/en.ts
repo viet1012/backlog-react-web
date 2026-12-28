@@ -1740,6 +1740,8 @@ export const en = {
         title: 'Machine Locator',
         subtitle: 'Machine positions',
         subtitleWithLayout: (name: string) => `Machine positions — ${name}`,
+        factory3dTab: '3D floor plan',
+        factory3dSubtitle: 'Turn a 2D drawing into a 3D model of the factory, edit it and export it for Blender',
         spatrolFlowTab: 'S-Patrol export flow',
         spatrolFlowSubtitle: 'How “Export S-Patrol” brings machine positions to the S-Patrol app',
         switchLayoutTitle: 'Switch layout?',

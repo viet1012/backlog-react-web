@@ -1,5 +1,6 @@
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined'
 import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded'
+import ViewInArRoundedIcon from '@mui/icons-material/ViewInArRounded'
 import {
   Box,
   Checkbox,
@@ -16,6 +17,8 @@ import {
 } from '@mui/material'
 import type { PaletteMode } from '@mui/material'
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -78,6 +81,13 @@ const PREF_LAYOUT = 'machine-locator:layout'
 const PREF_HELP_SEEN = 'machine-locator:helpSeen'
 const DEFAULT_MACHINE_LAYOUT_ID = 'factory-b-f1'
 const SPATROL_FLOW_TAB = 'spatrol-flow'
+const FACTORY_3D_TAB = '3d'
+// Tab không phải bản đồ xưởng (?view=…)
+const VIEW_TABS: readonly unknown[] = [FACTORY_3D_TAB, SPATROL_FLOW_TAB]
+
+// three.js + dữ liệu mặt bằng 3D: chỉ tải khi mở tab
+const Factory3DPanel = lazy(() =>
+  import('../../components/machineLocator/factory3d/Factory3DPanel').then((m) => ({ default: m.Factory3DPanel })))
 
 interface OtherLayoutCodes {
   id: string
@@ -90,6 +100,7 @@ export function MachineLocatorPage({
   onToggleMode,
 }: MachineLocatorPageProps) {
   const { t } = useI18n()
+  const { can } = useAuth()
 
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -176,24 +187,26 @@ export function MachineLocatorPage({
     )
   }
 
-  // Tab "Luồng xuất S-Patrol" (?view=spatrol-flow): thay bản đồ bằng sơ đồ giải thích
-  const showFlow = searchParams.get('view') === SPATROL_FLOW_TAB
+  // Tab "Mặt bằng 3D" (?view=3d) và "Luồng xuất S-Patrol" (?view=spatrol-flow) thay cho bản đồ
+  const viewParam = searchParams.get('view')
+  const viewTab = VIEW_TABS.includes(viewParam) ? viewParam : null
+  const viewTabLabel = (id: unknown) => (id === FACTORY_3D_TAB ? t.locator.factory3dTab : t.locator.spatrolFlowTab)
 
-  function openFlow() {
-    navigate({ search: `?view=${SPATROL_FLOW_TAB}`, hash: '' }, { replace: true })
+  function openViewTab(id: string) {
+    navigate({ search: `?view=${id}`, hash: '' }, { replace: true })
   }
 
   const requestSwitch = useStableCallback((id: string, code?: string) => {
-    if (id === (showFlow ? SPATROL_FLOW_TAB : layoutId)) return
+    if (id === (viewTab ?? layoutId)) return
 
-    // rời bản đồ sang tab sơ đồ cũng mất thay đổi chưa lưu -> hỏi như chuyển xưởng
-    if (id === SPATROL_FLOW_TAB) {
+    // rời bản đồ sang tab 3D / sơ đồ cũng mất thay đổi chưa lưu -> hỏi như chuyển xưởng
+    if (VIEW_TABS.includes(id)) {
       if (dirtyCode.current) {
         setPending({ layoutId: id, dirty: dirtyCode.current })
         return
       }
 
-      openFlow()
+      openViewTab(id)
       return
     }
 
@@ -230,10 +243,12 @@ export function MachineLocatorPage({
     <PageShell>
       <PageHeader
         title={t.locator.title}
-        subtitle={showFlow ? t.locator.spatrolFlowSubtitle : t.locator.subtitleWithLayout(layout.name)}
+        subtitle={viewTab === FACTORY_3D_TAB
+          ? t.locator.factory3dSubtitle
+          : viewTab ? t.locator.spatrolFlowSubtitle : t.locator.subtitleWithLayout(layout.name)}
         bottom={(
           <Tabs
-            value={showFlow ? SPATROL_FLOW_TAB : layout.id}
+            value={viewTab ?? layout.id}
             onChange={(_, v: string) => requestSwitch(v)}
             variant="scrollable"
             scrollButtons={false}
@@ -253,11 +268,18 @@ export function MachineLocatorPage({
               <Tab key={l.id} value={l.id} label={l.name} />
             ))}
             <Tab
+              value={FACTORY_3D_TAB}
+              icon={<ViewInArRoundedIcon sx={{ fontSize: 16 }} />}
+              iconPosition="start"
+              label={t.locator.factory3dTab}
+              sx={{ ml: 1.5, gap: 0.5, borderLeft: 1, borderColor: 'divider' }}
+            />
+            <Tab
               value={SPATROL_FLOW_TAB}
               icon={<AccountTreeOutlinedIcon sx={{ fontSize: 16 }} />}
               iconPosition="start"
               label={t.locator.spatrolFlowTab}
-              sx={{ ml: 1.5, gap: 0.5, borderLeft: 1, borderColor: 'divider' }}
+              sx={{ gap: 0.5 }}
             />
           </Tabs>
         )}
@@ -265,7 +287,15 @@ export function MachineLocatorPage({
         onToggleMode={onToggleMode}
       />
 
-      {showFlow ? (
+      {viewTab === FACTORY_3D_TAB ? (
+        <Suspense fallback={<LoadState text={t.common.loading} error={false} />}>
+          <Factory3DPanel
+            layoutId={layout.id}
+            canEdit={can(PERM.MACHINE_LOCATOR, ACTION.EDIT)}
+            canExport={can(PERM.MACHINE_LOCATOR, ACTION.EXPORT)}
+          />
+        </Suspense>
+      ) : viewTab ? (
         <SpatrolFlowPanel />
       ) : (
         // key: đổi layout thì bỏ chọn máy, xoá ô tìm, fit lại bản đồ
@@ -289,8 +319,8 @@ export function MachineLocatorPage({
         <DialogContent sx={{ fontSize: 13 }}>
           {t.locator.switchLayoutBody(
             String(pending?.dirty ?? ''),
-            pending?.layoutId === SPATROL_FLOW_TAB
-              ? t.locator.spatrolFlowTab
+            VIEW_TABS.includes(pending?.layoutId)
+              ? viewTabLabel(pending?.layoutId)
               : findLayout(pending?.layoutId)?.name ?? '',
           )}
         </DialogContent>
@@ -301,7 +331,7 @@ export function MachineLocatorPage({
           <AppButton
             appearance="destructive"
             onClick={() => {
-              if (pending?.layoutId === SPATROL_FLOW_TAB) openFlow()
+              if (pending && VIEW_TABS.includes(pending.layoutId)) openViewTab(pending.layoutId)
               else if (pending) switchLayout(pending.layoutId, pending.code)
               dirtyCode.current = null
               setPending(null)
