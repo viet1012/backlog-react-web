@@ -83,6 +83,14 @@ import {
   planJsonImport,
 } from '../utils/machineLocatorExport'
 import {
+  canApplyRow,
+  layoutUpdateOps,
+  parseLayoutUpdate,
+  planLayoutUpdate,
+  type LayoutUpdatePlan,
+  type LayoutUpdateRow,
+} from '../utils/machineLocatorLayoutUpdate'
+import {
   loadPreference,
   savePreference,
 } from '../utils/uiPreferences'
@@ -282,6 +290,8 @@ export function useMachineLocator(
   // ôm hàng loạt: tiến độ, bảng kết quả, khung chờ lưu
   const [batch, setBatch] = useState<FitBatch | null>(null)
   const pending = batch?.pending
+  // thay đổi theo bản vẽ mới đang chờ soát
+  const [layoutUpdate, setLayoutUpdate] = useState<LayoutUpdatePlan | null>(null)
 
   const machines = useMemo(
     () => buildEffectiveMachines(data, base, draft, pending),
@@ -1848,7 +1858,20 @@ export function useMachineLocator(
     // Nhập JSON = POST /bulk: cần E
     if (!canWrite) return
 
-    const plan = planJsonImport(await file.text(), buildEffectiveMachines(data, base, null))
+    const text = await file.text()
+    const current = buildEffectiveMachines(data, base, null)
+    const update = parseLayoutUpdate(text)
+
+    // File thay đổi theo bản vẽ mới: mở bảng soát, chưa ghi gì
+    if (update) {
+      const found = planLayoutUpdate(update, layout.id, current)
+
+      if (found?.rows.length) setLayoutUpdate(found)
+      else setStatus(found ? L().msg.importNoChanges : L().layoutUpdate.noLayout, found ? 'ok' : 'err')
+      return
+    }
+
+    const plan = planJsonImport(text, current)
 
     if (!plan.ok) {
       setStatus(plan.error, 'err')
@@ -1888,6 +1911,26 @@ export function useMachineLocator(
 
     applyStore(next)
     setStatus(L().msg.imported(ops.length, file.name), 'ok')
+  }
+
+  // Ghi các dòng đã chọn trong bảng soát; lỗi thì giữ bảng để thử lại
+  async function applyLayoutUpdate(rows: LayoutUpdateRow[]) {
+    const ops = layoutUpdateOps(rows, buildEffectiveMachines(data, base, null))
+
+    // đổi mã cần E như rename; chỉ bỏ máy mới cần D
+    if (!canWrite || !ops.length || (!canDelete && rows.some((r) => r.type === 'remove' && canApplyRow(r)))) return
+
+    const next = await runWrite(L().msg.importing(ops.length), () => bulkMachineEdits(layout, ops, version, true))
+
+    if (!next) {
+      // 409: dữ liệu đã tải lại, khung trong bảng có thể cũ -> phải mở lại file
+      setLayoutUpdate(null)
+      return
+    }
+
+    applyStore(next)
+    setLayoutUpdate(null)
+    setStatus(L().layoutUpdate.applied(ops.length), 'ok')
   }
 
   // =======================================================
@@ -2144,6 +2187,11 @@ export function useMachineLocator(
     exportSpatrol,
     canStartImport,
     importJson,
+    layoutUpdate,
+    applyLayoutUpdate,
+    closeLayoutUpdate: () => setLayoutUpdate(null),
+    crop: data.crop,
+    canDeleteMachines: canDelete,
   }
 }
 

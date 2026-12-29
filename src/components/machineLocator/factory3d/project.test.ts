@@ -56,7 +56,8 @@ describe('built-in factories', () => {
   })
 
   it('opens the 3D plan of the layout being viewed', () => {
-    expect(['factory-a-f1', 'factory-b-f1', 'factory-c-f1', 'warehouse'].map(presetOfLayout)).toEqual(['A', 'B', 'C', 'B'])
+    expect(['factoryA-f1', 'factory-a-f1', 'factoryC-f1', 'factory-c-f1', 'warehouse'].map(presetOfLayout))
+      .toEqual(['A', 'A', 'C', 'C', 'B'])
   })
 })
 

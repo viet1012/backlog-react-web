@@ -34,6 +34,7 @@ import { PageHeader } from '../../components/common/PageHeader'
 import { PageShell } from '../../components/common/PageShell'
 import { EditToolbar } from '../../components/machineLocator/EditToolbar'
 import { FitToastBar } from '../../components/machineLocator/FitToastBar'
+import { LayoutUpdateDialog } from '../../components/machineLocator/LayoutUpdateDialog'
 import { MachineDataFooter } from '../../components/machineLocator/MachineDataFooter'
 import {
   MachineInfo,
@@ -676,6 +677,19 @@ function MachineLocatorView({
 
         <MachineDataFooter ml={ml} />
       </Box>
+
+      {ml.layoutUpdate && (
+        <LayoutUpdateDialog
+          plan={ml.layoutUpdate}
+          layoutName={layout.name}
+          image={layout.image}
+          crop={ml.crop}
+          canDelete={ml.canDeleteMachines}
+          saving={ml.saving}
+          onApply={(rows) => void ml.applyLayoutUpdate(rows)}
+          onClose={ml.closeLayoutUpdate}
+        />
+      )}
 
       <MachineLocatorHelp open={helpOpen} canWrite={ml.canWrite} onClose={() => setHelpOpen(false)} />
     </GlassPanel>

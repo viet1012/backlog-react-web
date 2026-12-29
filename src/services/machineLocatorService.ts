@@ -7,6 +7,7 @@ import type {
   MachineEdit,
   MachineLayoutConfig,
 } from '../types/machineLocator'
+import { layoutImageFile, layoutImageUrl } from '../utils/layoutImage'
 import { getToken } from './authStore'
 import { getMessages } from '../i18n/i18nContext'
 
@@ -94,7 +95,7 @@ async function request<T>(
 function resolveImageUrl(url: string): string {
   return /^(https?:)?\/\//.test(url)
     ? url
-    : `${import.meta.env.BASE_URL}${url.replace(/^\/+/, '')}`
+    : layoutImageUrl(url)
 }
 
 function toLayoutConfig(f: FloorDto): MachineLayoutConfig {
@@ -111,7 +112,7 @@ function toLayoutConfig(f: FloorDto): MachineLayoutConfig {
       factory: f.exportMeta?.factory ?? f.name,
       floor: f.exportMeta?.floor ?? '',
       sourcePdf: f.exportMeta?.sourcePdf ?? '',
-      imageFile: f.exportMeta?.imageFile ?? (image.split('/').pop() || `${f.id}.png`),
+      imageFile: f.exportMeta?.imageFile ?? (layoutImageFile(image) || `${f.id}.png`),
       filePrefix: f.exportMeta?.filePrefix ?? f.id,
     },
   }
