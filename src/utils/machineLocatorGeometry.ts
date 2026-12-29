@@ -141,6 +141,25 @@ export function outlinePath(outline: Polygon[]): string {
     .join('')
 }
 
+// Như outlinePath nhưng góc bo nhẹ (r theo đơn vị bản vẽ), chỉ để hiển thị; dữ liệu vẫn là góc thật
+export function softOutlinePath(outline: Polygon[], r = 0.8): string {
+  const at = (x: number, y: number) => `${Math.round(x * 100) / 100} ${Math.round(y * 100) / 100}`
+
+  return outline
+    .map((poly) => 'M' + poly.map(([x, y], i) => {
+      const [px, py] = poly[(i + poly.length - 1) % poly.length]
+      const [nx, ny] = poly[(i + 1) % poly.length]
+      const before = Math.hypot(px - x, py - y)
+      const after = Math.hypot(nx - x, ny - y)
+      const cut = Math.min(r, before * 0.4, after * 0.4)
+      if (!(cut > 0)) return at(x, y)
+
+      return `${at(x + (px - x) * cut / before, y + (py - y) * cut / before)}`
+        + `Q${at(x, y)} ${at(x + (nx - x) * cut / after, y + (ny - y) * cut / after)}`
+    }).join('L') + 'Z')
+    .join('')
+}
+
 export function pointInPolygon(x: number, y: number, poly: Polygon): boolean {
   let inside = false
 

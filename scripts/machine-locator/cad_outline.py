@@ -17,6 +17,9 @@ SCALE = UNIT * Z    # px raster trên 1 px ảnh layout
 PAD = 140 * Z
 MAX_STROKE = 620    # dài hơn: tường, ranh khu, trục
 MAX_PART = 330      # cụm nét lớn hơn: kết cấu, không phải một máy
+BUMP = (10, 27)     # px raster: gờ / khe nông hơn và ngắn hơn cỡ này là chữ hoặc chi tiết vụn, làm phẳng (~1,6 x 4,3 pt)
+JOG = 6             # px raster: bậc thang nhỏ hơn thì nhập vào cạnh dài kế bên (~1 pt)
+STRAIGHT = 0.05     # nghiêng ít hơn: coi là ngang / dọc
 PEOPLE_LAYER = 'Cong nhan'
 PERSON = 0.6        # giống ký hiệu người từng này thì bỏ
 PERSON_SIZES = (1, 0.88)    # cỡ ký hiệu so với mẫu ở layer người
@@ -178,8 +181,84 @@ def trace(ink: np.ndarray, img: np.ndarray, column_min: int | None, seeds: list)
         found = [(cv2.approxPolyDP(q, 1.1, True)[:, 0, :] + [x0 - 6, y0 - 6]) / SCALE
                  for q, a in zip(cs, areas) if a >= max(0.05 * sum(areas), 60)]
         found = [q for q in found if len(q) > 2]
-        out.append(sorted(found, key=lambda q: -cv2.contourArea(np.float32(q))) if found and cover >= 0.25 else None)
+        out.append(tidy(found) if found and cover >= 0.25 else None)
     return out
+
+
+def flat_bumps(m: np.ndarray) -> np.ndarray:
+    """Làm phẳng gờ và khe nhỏ, không đụng tới phần nhô thật của máy."""
+    deep, long = BUMP
+    for op in (cv2.MORPH_CLOSE, cv2.MORPH_OPEN):
+        for k in (np.ones((1, long), np.uint8), np.ones((long, 1), np.uint8)):
+            changed = cv2.morphologyEx(m, op, k) ^ m
+            n, lab, st, _ = cv2.connectedComponentsWithStats(changed, connectivity=4)
+            # đầy ô chữ nhật bao quanh = gờ; đầu cung cửa đầy ít hơn nên được giữ
+            small = np.array([i > 0 and min(st[i][2:4]) <= deep and max(st[i][2:4]) <= long
+                              and st[i][4] > 0.87 * st[i][2] * st[i][3] for i in range(n)])
+            m = m ^ small[lab].astype(np.uint8)
+    return m
+
+
+def straighten(q: np.ndarray) -> np.ndarray:
+    """Đa giác (px raster, đã xoay cho cạnh chính nằm ngang / dọc): cạnh gần thẳng thành thẳng hẳn, bỏ bậc thang nhỏ."""
+    q = q.astype(float)
+    for _ in range(40):
+        n = len(q)
+        if n < 5:
+            break
+        e = np.roll(q, -1, 0) - q
+        size = np.hypot(*e.T)
+        axis = np.where(np.abs(e[:, 1]) <= STRAIGHT * np.abs(e[:, 0]) + 1, 0, np.where(np.abs(e[:, 0]) <= STRAIGHT * np.abs(e[:, 1]) + 1, 1, -1))
+        jog = [i for i in range(n) if size[i] < JOG and axis[i - 1] >= 0 and axis[i - 1] == axis[(i + 1) % n]
+               and axis[i] == 1 - axis[i - 1] and e[i - 1] @ e[(i + 1) % n] > 0 and min(size[i - 1], size[(i + 1) % n]) > 1.5 * size[i]]
+        if not jog:
+            break
+        i = min(jog, key=lambda k: size[k])
+        a, b, across = (i - 1) % n, (i + 1) % n, 1 - axis[i - 1]
+        level = q[i if size[a] >= size[b] else b][across]
+        for k in (a, i, b, (b + 1) % n):
+            q[k][across] = level
+        q = np.delete(q, [i, b], 0)
+    # cạnh gần ngang / dọc: đưa cả 2 đầu về cùng toạ độ
+    for axis in (0, 1):
+        n = len(q)
+        e = np.roll(q, -1, 0) - q
+        level = np.abs(e[:, 1 - axis]) <= np.minimum(STRAIGHT * np.abs(e[:, axis]) + 1, 4)
+        level &= np.abs(e[:, axis]) > 2 * JOG
+        for i in np.flatnonzero(level):
+            j = (i + 1) % n
+            q[i][1 - axis] = q[j][1 - axis] = (q[i][1 - axis] + q[j][1 - axis]) / 2
+    return q
+
+
+def tidy(rings: list) -> list:
+    """Làm gọn viền (px ảnh layout): cạnh thẳng, góc rõ, không răng cưa. Lệch nhiều so với viền vào thì giữ nguyên."""
+    pts = [np.array(r, float) * SCALE for r in rings]
+    e = np.concatenate([np.roll(q, -1, 0) - q for q in pts])
+    size, angle = np.hypot(*e.T), np.degrees(np.arctan2(e[:, 1], e[:, 0])) % 90
+    near = lambda a: np.minimum(np.abs(angle - a), 90 - np.abs(angle - a))
+    turn = max(np.arange(0, 90, 0.5), key=lambda a: (size * (near(a) < 1.5) * (1 - near(a) / 9)).sum())
+    if min(turn, 90 - turn) < 2:
+        turn = 0
+    c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+    rot = np.array([[c, -s], [s, c]])  # hàng x rot = xoay ngược góc nghiêng của máy
+    pts = [q @ rot for q in pts]
+    low = np.floor(np.concatenate(pts).min(0)) - 40
+    w, h = (np.ceil(np.concatenate(pts).max(0) - low) + 40).astype(int)
+    m = np.zeros((h, w), np.uint8)
+    for q in pts:
+        cv2.fillPoly(m, [np.int32(np.round(q - low))], 1)
+    cs, _ = cv2.findContours(flat_bumps(m), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    biggest = max(cv2.contourArea(q) for q in cs)
+    out = []
+    for q in sorted(cs, key=lambda q: -cv2.contourArea(q)):
+        if cv2.contourArea(q) < max(0.03 * biggest, 60):
+            continue
+        q = straighten(cv2.approxPolyDP(q, 1.5, True)[:, 0, :])
+        q = cv2.approxPolyDP(np.float32(q), 0.4, True)[:, 0, :]
+        if len(q) > 2:
+            out.append((q + low) @ rot.T / SCALE)
+    return out if out and similarity(rings, out) >= 0.93 else rings
 
 
 def similarity(a, b) -> float:

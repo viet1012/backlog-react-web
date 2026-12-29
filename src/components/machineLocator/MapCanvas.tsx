@@ -45,6 +45,7 @@ import {
   handlePosition,
   machineStatus,
   outlinePath,
+  softOutlinePath,
   pointInPolygon,
   rectPath,
   resizeBox,
@@ -156,6 +157,8 @@ interface Shape {
   status: MachineStatus
   // hình hiển thị: đường bao CAD nếu có, không thì hình chữ nhật
   d: string
+  // như d nhưng góc bo nhẹ: dùng khi không chỉnh sửa
+  soft: string
   // hình chữ nhật b (dùng cho khung đang chỉnh)
   dRect: string
 }
@@ -275,7 +278,7 @@ const MachineBoxLayer = memo(function MachineBoxLayer({
           <mask id={maskId} maskUnits="userSpaceOnUse" x={CX} y={CY} width={CW} height={CH}>
             <rect x={CX} y={CY} width={CW} height={CH} fill="#fff" />
             {selected.map((s) => (
-              <path key={`${s.c}-${s.i}`} d={s.d} fill="#000" />
+              <path key={`${s.c}-${s.i}`} d={s.soft} fill="#000" />
             ))}
           </mask>
         </defs>
@@ -284,13 +287,13 @@ const MachineBoxLayer = memo(function MachineBoxLayer({
       {/* viền ngoài tối mảnh để khung nổi trên nền nhiều nét */}
       <g className="ml-halo">
         {others.map((s) => (
-          <path key={`${s.c}-${s.i}`} d={s.d} data-c={s.c} />
+          <path key={`${s.c}-${s.i}`} d={s.soft} data-c={s.c} />
         ))}
       </g>
 
       <g>
         {others.map((s) => (
-          <path key={`${s.c}-${s.i}`} className={`ml-box s-${s.status}`} d={s.d} data-c={s.c} />
+          <path key={`${s.c}-${s.i}`} className={`ml-box s-${s.status}`} d={s.soft} data-c={s.c} />
         ))}
       </g>
 
@@ -301,7 +304,7 @@ const MachineBoxLayer = memo(function MachineBoxLayer({
 
       <g className="ml-halo">
         {selected.map((s) => (
-          <path key={`${s.c}-${s.i}`} className="on" d={s.d} />
+          <path key={`${s.c}-${s.i}`} className="on" d={editing ? s.d : s.soft} />
         ))}
       </g>
 
@@ -315,7 +318,7 @@ const MachineBoxLayer = memo(function MachineBoxLayer({
               + (editing && s.i === fittingIdx ? ' fitting' : '')
               + (editing && warnIdx.includes(s.i) ? ' warn' : '')
               + (editing && s.i === fadedIdx ? ' faded' : '')}
-            d={s.d}
+            d={editing ? s.d : s.soft}
             data-c={s.c}
           />
         ))}
@@ -432,6 +435,7 @@ export const MapCanvas = memo(function MapCanvas({
           status,
           dRect,
           d: cadOutline && b.p ? outlinePath(b.p) : dRect,
+          soft: cadOutline && b.p ? softOutlinePath(b.p) : dRect,
         })
       })
     }
@@ -1648,7 +1652,8 @@ const svgSx = {
   '& .ml-halo path': {
     fill: 'none',
     stroke: 'var(--ml-halo)',
-    strokeWidth: 4,
+    // chỉ máy đang rê chuột / đang chọn có viền phụ: để nét CAD của các máy còn lại không bị che
+    strokeWidth: 0,
     strokeLinejoin: 'round',
     vectorEffect: 'non-scaling-stroke',
     pointerEvents: 'none',
@@ -1657,8 +1662,8 @@ const svgSx = {
   '& .ml-halo path.on': { strokeWidth: 5.5 },
 
   '& .ml-box': {
-    strokeWidth: 2,
-    fillOpacity: 0.18,
+    strokeWidth: 1.3,
+    fillOpacity: 0.22,
     strokeLinejoin: 'round',
     vectorEffect: 'non-scaling-stroke',
     pointerEvents: 'none',
