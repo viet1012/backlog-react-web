@@ -18,7 +18,9 @@ const tints: Record<HolidayTheme, [string, string]> = {
   village: ['#22c55e', '#facc15'],
   rose: ['#f43f5e', '#f9a8d4'],
   national: ['#dc2626', '#facc15'],
+  gratitude: ['#9f1239', '#f59e0b'],
   moon: ['#6366f1', '#facc15'],
+  culture: ['#b45309', '#0d9488'],
   christmas: ['#16a34a', '#ef4444'],
 }
 
@@ -171,7 +173,9 @@ const brandCrop: Record<HolidayTheme, number> = {
   village: 255,
   rose: 262,
   national: 290,
+  gratitude: 262,
   moon: 262,
+  culture: 262,
   christmas: 262,
 }
 

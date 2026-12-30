@@ -30,9 +30,11 @@ describe('holidayOn', () => {
     ['women-day', '2027-03-07', '2027-03-08'],
     ['hung-kings', '2027-04-15', '2027-04-16'],
     ['reunification', '2027-04-28', '2027-05-01'],
+    ['martyrs-day', '2027-07-26', '2027-07-27'],
     ['national-day', '2027-08-31', '2027-09-02'],
     ['mid-autumn', '2027-09-10', '2027-09-15'],
     ['vn-women-day', '2027-10-19', '2027-10-20'],
+    ['culture-day', '2027-11-23', '2027-11-24'],
     ['christmas', '2027-12-01', '2027-12-27'],
   ])('%s runs %s to %s', (id, from, to) => {
     expect(holidayOn(day(from, -1))?.id).not.toBe(id)

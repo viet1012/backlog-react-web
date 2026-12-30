@@ -88,6 +88,47 @@ const Heart = ({ x = 0, y = 0, s = 1, fill = '#fb7185' }: { x?: number, y?: numb
   <path d="M0 4C-6-1-4-5-1.8-5-.6-5 0-3.8 0-3.2 0-3.8.6-5 1.8-5 4-5 6-1 0 4Z" fill={fill} transform={`translate(${x} ${y}) scale(${s})`} />
 )
 
+function Lotus({ x = 0, y = 0, s = 1, leaf }: { x?: number, y?: number, s?: number, leaf?: string }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      {leaf && <path d="M-26 3C-14-4 14-4 26 3 14 8-14 8-26 3Z" fill={leaf} />}
+      <path d="M0 0C-16 0-19-8-20-12-12-12-5-8 0 0ZM0 0C16 0 19-8 20-12 12-12 5-8 0 0Z" fill="#f9a8d4" />
+      <path d="M0 0C-12-3-13-13-11-19-4-15 0-8 0 0ZM0 0C12-3 13-13 11-19 4-15 0-8 0 0Z" fill="#f472b6" />
+      <path d="M0 1C-7-6-6-17 0-23 6-17 7-6 0 1Z" fill="#fbcfe8" />
+    </g>
+  )
+}
+
+// Ngọn nến, gốc ở chân nến
+function Candle({ x = 0, y = 0, s = 1 }: { x?: number, y?: number, s?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <circle cy={-15} r={9} fill="#fde047" fillOpacity={0.22} />
+      <rect x={-2.4} y={-10} width={4.8} height={10} rx={0.8} fill="#fef3c7" stroke="#d97706" strokeWidth={0.6} />
+      <path d="M0-20C3-16 3.200-11.500 0-11.200-3.200-11.500-3-16 0-20Z" fill="#f97316" />
+      <path d="M0-16.500C1.500-14.500 1.500-12 0-11.800-1.500-12-1.500-14.500 0-16.500Z" fill="#fef08a" />
+    </g>
+  )
+}
+
+// Mặt trống đồng: sao nhiều cánh ở giữa, các vành hoa văn
+function BronzeDrum({ x = 0, y = 0, s = 1 }: { x?: number, y?: number, s?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <circle r={30} fill="#b45309" />
+      <circle r={27.5} fill="#d97706" />
+      <circle r={24.5} fill="none" stroke="#78350f" strokeWidth={3.4} strokeDasharray="1.6 1.6" />
+      <circle r={21} fill="none" stroke="#fde68a" strokeWidth={0.8} />
+      {range(10).map((i) => (
+        <path key={i} d="M-4.500-15.500 0-17.500 5-16 1.500-15 0-13.500-1-15Z" fill="#fde68a" transform={`rotate(${i * 36})`} />
+      ))}
+      <circle r={12} fill="#b45309" stroke="#fde68a" strokeWidth={0.8} />
+      {range(12).map((i) => <path key={i} d="M-1.600-3.500 0-10.500 1.600-3.500Z" fill="#fde68a" transform={`rotate(${i * 30})`} />)}
+      <circle r={4} fill="#fde68a" />
+    </g>
+  )
+}
+
 const Bird = ({ x, y, s = 1, stroke }: { x: number, y: number, s?: number, stroke: string }) => (
   <path d="M-6-2Q-3-5 0 0 3-5 6-2" fill="none" stroke={stroke} strokeWidth={1.1} strokeLinecap="round" transform={`translate(${x} ${y}) scale(${s})`} />
 )
@@ -364,14 +405,6 @@ function National({ dark }: SceneProps) {
       <Star x={17.5} y={14.5} r={6.8} fill="#ffff00" />
     </g>
   )
-  const lotus = (x: number, s: number) => (
-    <g transform={`translate(${x} 60) scale(${s})`}>
-      <path d="M-26 3C-14-4 14-4 26 3 14 8-14 8-26 3Z" fill={dark ? '#166534' : '#4ade80'} />
-      <path d="M0 0C-16 0-19-8-20-12-12-12-5-8 0 0ZM0 0C16 0 19-8 20-12 12-12 5-8 0 0Z" fill="#f9a8d4" />
-      <path d="M0 0C-12-3-13-13-11-19-4-15 0-8 0 0ZM0 0C12-3 13-13 11-19 4-15 0-8 0 0Z" fill="#f472b6" />
-      <path d="M0 1C-7-6-6-17 0-23 6-17 7-6 0 1Z" fill="#fbcfe8" />
-    </g>
-  )
   return (
     <>
       {ropes.map((rope) => (
@@ -381,8 +414,86 @@ function National({ dark }: SceneProps) {
         </g>
       ))}
       {flag(270, 48)}{flag(318, 60)}{flag(366, 60)}{flag(414, 48)}
-      {lotus(110, 0.95)}{lotus(190, 1.2)}{lotus(530, 1.2)}{lotus(610, 0.95)}
+      {[[110, 0.95], [190, 1.2], [530, 1.2], [610, 0.95]].map(([x, s]) => <Lotus key={x} x={x} y={60} s={s} leaf={dark ? '#166534' : '#4ade80'} />)}
       <Bird x={74} y={34} s={1.1} stroke={dark ? '#e2e8f0' : '#94a3b8'} /><Bird x={652} y={32} s={1.1} stroke={dark ? '#e2e8f0' : '#94a3b8'} />
+    </>
+  )
+}
+
+// 27/7: đài tưởng niệm, hoa đăng trên sông. Trang nghiêm nên không dây cờ, không đèn màu
+function Gratitude({ dark }: SceneProps) {
+  const stone = dark ? '#94a3b8' : '#cbd5e1'
+  const shade = dark ? '#64748b' : '#94a3b8'
+  const wing = dark ? '#e2e8f0' : '#94a3b8'
+  return (
+    <>
+      <path d="M0 64C90 50 200 54 360 54S630 50 720 64Z" fill={dark ? '#1e3a8a' : '#bfdbfe'} />
+      <path d="M120 60h34M206 61h26M286 60h20M414 60h20M488 61h26M566 60h34" stroke={dark ? '#60a5fa' : '#ffffff'} strokeWidth={1.2} strokeLinecap="round" />
+      {[50, 38, 26].map((r) => <circle key={r} cx={360} cy={24} r={r} fill="#fbbf24" fillOpacity={0.16} />)}
+      {/* đài */}
+      <path d="M326 58H394V53H326ZM334 53H386V48H334Z" fill={shade} />
+      <path d="M342 48H378V44H342Z" fill={stone} />
+      <path d="M350 44 353 10 360 4 367 10 370 44Z" fill={stone} />
+      <path d="M360 4 367 10 370 44H360Z" fill={shade} fillOpacity={0.5} />
+      <Star x={360} y={20} r={6} fill="#dc2626" />
+      <Candle x={339} y={48} s={0.62} /><Candle x={381} y={48} s={0.62} />
+      {[[64, 0.62], [116, 0.8], [178, 0.95], [246, 0.8], [300, 0.62], [420, 0.62], [474, 0.8], [542, 0.95], [604, 0.8], [656, 0.62]].map(([x, s]) => (
+        <g key={x}>
+          <Candle x={x} y={58 - 15 * s} s={s} />
+          <Lotus x={x} y={58} s={s} />
+        </g>
+      ))}
+      <Bird x={212} y={14} s={1.1} stroke={wing} /><Bird x={236} y={8} s={0.8} stroke={wing} /><Bird x={500} y={12} s={1.1} stroke={wing} /><Bird x={522} y={19} s={0.8} stroke={wing} />
+    </>
+  )
+}
+
+// 24/11: trống đồng, Khuê Văn Các, chim Lạc, nón lá
+function Culture({ dark }: SceneProps) {
+  const wood = '#b91c1c'
+  const tile = '#9a3412'
+  const wall = dark ? '#a8a29e' : '#fef3c7'
+  const pavilion = (x: number) => (
+    <g transform={`translate(${x} 62)`}>
+      <path d="M-30 2H30V-2H-30Z" fill="#a8a29e" />
+      <path d="M-20-2V-22H-14V-2ZM14-2V-22H20V-2Z" fill={wall} stroke="#a16207" strokeWidth={0.7} />
+      <path d="M-7-2V-22H-3V-2ZM3-2V-22H7V-2Z" fill={wall} stroke="#a16207" strokeWidth={0.7} />
+      <rect x={-23} y={-25} width={46} height={3.5} fill={wood} />
+      <rect x={-17} y={-39} width={34} height={14} fill={wood} />
+      <circle cy={-32} r={5.6} fill="#fde047" />
+      <path d="M0-37.600V-26.400M-5.600-32H5.600M-4-36 4-28M4-36-4-28" stroke={wood} strokeWidth={0.9} />
+      <path d="M-27-37C-21-39-19-42-17-45H17C19-42 21-39 27-37L25-36H-25Z" fill={tile} />
+      <rect x={-12} y={-48} width={24} height={3} fill={wood} />
+      <path d="M-20-46C-15-48-12-51-10-55H10C12-51 15-48 20-46Z" fill={tile} />
+      <path d="M-10-55-13-58M10-55 13-58M-10-55H10" stroke={tile} strokeWidth={1.6} strokeLinecap="round" />
+    </g>
+  )
+  // chim Lạc bay, mỏ dài về bên phải
+  const lac = (x: number, y: number, s: number) => (
+    <path
+      d="M24-3 9-4C7-7 3-7 1-4L-8-14-5-2-20 1-5 3-9 13 3 3C7 3 9 1 10-1Z"
+      fill={dark ? '#f59e0b' : '#b45309'}
+      transform={`translate(${x} ${y}) scale(${s})`}
+    />
+  )
+  const hat = (x: number, s: number) => (
+    <g transform={`translate(${x} 61) scale(${s})`}>
+      <path d="M-20 0 0-19 20 0Q0 6-20 0Z" fill="#fde68a" stroke="#ca8a04" strokeWidth={0.9} strokeLinejoin="round" />
+      <path d="M-13.500-6Q0-2 13.500-6M-7-12.500Q0-10 7-12.500" fill="none" stroke="#ca8a04" strokeWidth={0.8} />
+    </g>
+  )
+  const leaf = dark ? '#166534' : '#4ade80'
+  return (
+    <>
+      <path d="M0 64C80 54 160 58 240 60S480 60 540 58 650 54 720 64Z" fill={dark ? '#134e4a' : '#99f6e4'} />
+      {[44, 38].map((r) => <circle key={r} cx={360} cy={33} r={r} fill="#fbbf24" fillOpacity={0.18} />)}
+      <BronzeDrum x={360} y={33} />
+      {pavilion(218)}{pavilion(502)}
+      {lac(286, 20, 0.85)}{lac(150, 18, 0.7)}
+      <g transform="translate(720 0) scale(-1 1)">{lac(286, 20, 0.85)}{lac(150, 18, 0.7)}</g>
+      {hat(296, 0.8)}{hat(424, 0.8)}
+      <Lotus x={150} y={60} s={0.95} leaf={leaf} /><Lotus x={570} y={60} s={0.95} leaf={leaf} />
+      <Lotus x={92} y={61} s={0.7} leaf={leaf} /><Lotus x={628} y={61} s={0.7} leaf={leaf} />
     </>
   )
 }
@@ -480,7 +591,9 @@ const scenes: Record<HolidayTheme, (props: SceneProps) => ReactNode> = {
   village: Village,
   rose: Roses,
   national: National,
+  gratitude: Gratitude,
   moon: MidAutumn,
+  culture: Culture,
   christmas: Christmas,
 }
 
@@ -517,8 +630,12 @@ export function HolidayGlyph({ theme, dark, i = 0 }: { theme: HolidayTheme, dark
       return odd ? <Heart s={1.2} /> : <Rose r={5} />
     case 'national':
       return <Star r={7} fill={odd ? '#dc2626' : '#eab308'} />
+    case 'gratitude':
+      return odd ? <Star r={5} fill="#eab308" /> : <Candle y={8} s={0.8} />
     case 'moon':
       return odd ? <Star r={5} fill="#eab308" /> : <StarLantern r={5.5} y={-2} />
+    case 'culture':
+      return odd ? <Lotus y={5} s={0.4} /> : <BronzeDrum s={0.26} />
     case 'christmas':
       return <Snowflake r={6.5} stroke={dark ? '#e0f2fe' : '#38bdf8'} />
   }
