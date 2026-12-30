@@ -22,6 +22,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { LanguageToggleButton } from '../common/LanguageToggleButton'
 import { ThemeToggleButton } from '../common/ThemeToggleButton'
 import { openShortcutHelp } from '../common/shortcuts'
+import { HolidaySettings } from '../holiday/HolidaySettings'
 
 interface SidebarSettingsMenuProps {
   mode: PaletteMode
@@ -173,6 +174,7 @@ export function SidebarSettingsMenu({
               {row.control}
             </Box>
           ))}
+          <HolidaySettings />
         </Stack>
       </Popover>
     </>

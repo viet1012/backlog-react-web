@@ -81,6 +81,7 @@ import { SidebarSettingsMenu } from './SidebarSettingsMenu'
 import { SidebarToggleIcon } from './SidebarToggleIcon'
 import { QuickJumpDialog, type QuickJumpItem } from './QuickJumpDialog'
 import { useI18n } from '../../i18n/useI18n'
+import { BrandHoliday, LogoHoliday, SidebarHoliday } from '../holiday'
 import { preloadRoute, preloadRoutesWhenIdle } from '../../pages/lazyPages'
 import { setNavPending } from './navPending'
 import { onOpenQuickJump } from './quickJump'
@@ -717,6 +718,7 @@ export function LeftSidebar({ onToggleMode, onWidthChange }: LeftSidebarProps) {
   // Logo tile: part of the brand card when expanded, the whole header when
   // collapsed (stays in place, so nothing jumps while the panel shrinks).
   const logoTile = (
+    <Box sx={{ position: 'relative', flexShrink: 0 }}>
     <Box
       sx={{
         width: 36,
@@ -744,11 +746,14 @@ export function LeftSidebar({ onToggleMode, onWidthChange }: LeftSidebarProps) {
         }}
       />
     </Box>
+    <LogoHoliday />
+    </Box>
   )
 
   return (
     <Box component="aside" sx={getSidebarSlotSx(collapsed)}>
     <Box sx={(th) => getSidebarSx(th, collapsed)}>
+      <SidebarHoliday />
 
       {/* ===================================================
           HEADER
@@ -828,7 +833,8 @@ export function LeftSidebar({ onToggleMode, onWidthChange }: LeftSidebarProps) {
             transition: collapsed ? 'opacity 90ms ease, visibility 0s 90ms' : 'opacity 160ms ease',
           }}
         >
-          <Box sx={(th) => ({ ...getBrandCardSx(th), pr: 0.6 })}>
+          <Box sx={(th) => ({ ...getBrandCardSx(th), pr: 0.6, position: 'relative', isolation: 'isolate' })}>
+            <BrandHoliday />
             {logoTile}
 
             <Box

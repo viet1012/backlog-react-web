@@ -139,6 +139,34 @@ export const vi: Messages = {
         searchHint: '↑↓ để chọn · Enter để mở · Esc để đóng',
     },
 
+    holiday: {
+        title: 'Trang trí ngày lễ',
+        pick: 'Chọn theme',
+        names: {
+            'new-year': 'Tết Dương lịch',
+            'tet': 'Tết Nguyên Đán',
+            'women-day': 'Quốc tế Phụ nữ',
+            'hung-kings': 'Giỗ Tổ Hùng Vương',
+            'reunification': '30/4 – 1/5',
+            'national-day': 'Quốc khánh',
+            'mid-autumn': 'Trung thu',
+            'vn-women-day': 'Phụ nữ Việt Nam',
+            'christmas': 'Noel',
+        },
+        themes: {
+            sunrise: 'Bình minh',
+            fireworks: 'Pháo hoa',
+            blossom: 'Mai đào',
+            lion: 'Múa lân',
+            town: 'Phố hội',
+            village: 'Làng quê',
+            rose: 'Hoa hồng',
+            national: 'Quốc lễ',
+            moon: 'Trung thu',
+            christmas: 'Giáng sinh',
+        },
+    },
+
     logout: {
         title: 'Đăng xuất?',
         description: 'Bạn sẽ cần đăng nhập lại để tiếp tục.',

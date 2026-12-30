@@ -175,6 +175,34 @@ export const en = {
         searchHint: '↑↓ to move · Enter to open · Esc to close',
     },
 
+    holiday: {
+        title: 'Holiday decoration',
+        pick: 'Choose a theme',
+        names: {
+            'new-year': 'New Year',
+            'tet': 'Lunar New Year',
+            'women-day': 'International Women’s Day',
+            'hung-kings': 'Hung Kings’ Day',
+            'reunification': '30 April – 1 May',
+            'national-day': 'National Day',
+            'mid-autumn': 'Mid-Autumn Festival',
+            'vn-women-day': 'Vietnamese Women’s Day',
+            'christmas': 'Christmas',
+        },
+        themes: {
+            sunrise: 'Sunrise',
+            fireworks: 'Fireworks',
+            blossom: 'Spring blossom',
+            lion: 'Lion dance',
+            town: 'Old town',
+            village: 'Village',
+            rose: 'Roses',
+            national: 'National',
+            moon: 'Mid-autumn',
+            christmas: 'Christmas',
+        },
+    },
+
     logout: {
         title: 'Sign out?',
         description: 'You will need to sign in again to continue.',

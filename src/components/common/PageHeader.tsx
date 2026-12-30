@@ -8,6 +8,7 @@ import { useLocation } from 'react-router-dom'
 
 import type { ReactNode } from 'react'
 import { useI18n } from '../../i18n/useI18n'
+import { HeaderHoliday } from '../holiday'
 import { glassPanelSx, uiTokens } from '../../theme/uiTokens'
 import {
   getGroupColor,
@@ -85,6 +86,8 @@ export function PageHeader({
       sx={{
         ...glassPanelSx(theme),
         position: 'relative',
+        // lớp trang trí ngày lễ nằm giữa nền và nội dung (z-index -1)
+        isolation: 'isolate',
         flexShrink: 0,
         overflow: 'hidden',
 
@@ -96,6 +99,8 @@ export function PageHeader({
         backgroundImage: `linear-gradient(100deg, ${alpha(accent, dark ? 0.12 : 0.07)} 0%, transparent 42%)`,
       }}
     >
+      <HeaderHoliday quietMedia={bottom && bottomInline ? INLINE_MEDIA : undefined} />
+
       {/* Grid: title | actions, bottom on its own row.
           bottomInline + wide screen: title | bottom | actions on one row. */}
       <Box
